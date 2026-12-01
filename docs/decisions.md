@@ -1013,6 +1013,12 @@ Auth settings changes until Owen separately approves each design and change.
   sessions they affect. Sensitive actions may ask the person to sign in again. Platform Admin accounts
   get stronger protection. Central or per-organisation session policies may come later.
 - These requirements belong to the existing tasks CFI-8 (P7) and N-9 / N-10 (P15). No task is added.
+- *Approved later the same day (owner):* the D33 redesign R1 with two security amendments ((a) an
+  unverified secondary identity does not block an otherwise independently verified identity; (b) an
+  identity with a different email is not assumed to be the same person and needs secure linking or
+  account recovery), and the S1 initial session design. Exact Platform Admin session limits are not
+  yet approved. Implementation still goes through Owen's authorship, SQL approval and hosted-settings
+  gates.
 
 ## D43 — Owner decisions C1–C4 and the approved brief scope (owner, 23 November 2026)
 

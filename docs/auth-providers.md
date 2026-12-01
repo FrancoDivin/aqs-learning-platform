@@ -80,15 +80,19 @@ and company-email joining for any account that has an identity from a provider o
 Apple, LinkedIn or email identity loses that access. That conflicts with Owen's requirement of
 1 December 2026 (decisions D42): adding a method must not, by itself, remove eligibility.
 
-A redesign (R1) has been drafted for Owen's review. It is not applied anywhere and D33 is unchanged until
-Owen approves it and authors the migration. The proposal and its sandbox results are in the project docs
-(`claude/auth-design-proposals-2026-12-01.md`). In short:
-- Invitations: accepted by any approved method that proves the invited address (verified email).
-- Company-email joining (D40): still needs a verified Google Workspace identity with a matching domain,
-  but other linked identities no longer block it.
-- Kept: an unverified identity that claims the same address still blocks access (pre-account takeover guard).
+Owen approved the redesign (R1) and two security amendments on 1 December 2026. A reference
+migration (0029) is on branch `be/p7-d33-r1`; D33 stays as it is until Owen authors and applies the
+migration through the normal gates. The approved rules:
+- Invitations: accepted by any approved method that proves the invited address exactly (verified email,
+  same address as the account).
+- Company-email joining (D40): still needs a verified Google Workspace identity with a matching domain;
+  other linked identities no longer block it.
+- Amendment (a): an unverified secondary identity does not, by itself, block an otherwise independently
+  verified identity.
+- Amendment (b): an identity with a different email address is never treated as the same person. Joining
+  it to an account needs a secure linking or account-recovery process (manual linking stays off).
 
-Until R1 is approved, staff should keep signing in with Google.
+Until 0029 is applied, staff should keep signing in with Google.
 
 ## Switching a method on
 
