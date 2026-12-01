@@ -62,9 +62,23 @@ identities no longer block an eligible Workspace account.
 Errors: "AQS: too many attempts; please try again later" (54000).
 pgTAP contract check: `096_organization_domains`, `037`, `038`.
 
+## Supabase Auth calls the sign-in screens make (no AQS database function)
+
+| Screen | Call | Notes |
+| --- | --- | --- |
+| Sign-in, sign-up | `signInWithOAuth({ provider })` with `google`, `apple`, `linkedin_oidc` | PKCE; returns to `/auth/callback?next=…` |
+| Sign-in | `signInWithPassword` | email only |
+| Sign-up | `signUp` with `full_name` in user metadata | the profile trigger (0002) needs an email |
+| Forgot password (`/forgot-password`) | `resetPasswordForEmail(email, { redirectTo: /auth/callback?next=/reset-password… })` | the screen never says whether the address has an account |
+| Choose a new password (`/reset-password`) | `updateUser({ password })`, then `signOut({ scope: 'others' })` | other sessions end (owner requirement, 1 Dec 2026) |
+
+Owen's hosted settings these need: the "Reset password" email template and the custom SMTP sender;
+`/auth/callback**` on the redirect allow-list (already needed). Whether a recent sign-in is required to
+change a password (Supabase "secure password change") is part of the session design (N-10).
+
 ## Screens that use it
 
-`/sign-in`, `/sign-up`, `/auth/callback`, the invitation page, and the one-time company-email join
+`/sign-in`, `/sign-up`, `/auth/callback`, `/forgot-password`, `/reset-password`, the invitation page, and the one-time company-email join
 after sign-in.
 
 ## Evidence
