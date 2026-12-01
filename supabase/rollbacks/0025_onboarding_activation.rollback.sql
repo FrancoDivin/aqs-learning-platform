@@ -348,3 +348,11 @@ alter table private.organization_requests
   drop column proposed_admins,
   drop column terms_version,
   drop column terms_accepted_at;
+
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261123130000';
+  end if;
+end $$;

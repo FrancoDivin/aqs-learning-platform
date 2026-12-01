@@ -210,4 +210,11 @@ revoke execute on function private.caller_verified_google_email()
 -- 3. The helper 0029 added
 drop function private.caller_verified_email(text);
 
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261201120000';
+  end if;
+end $$;
 commit;

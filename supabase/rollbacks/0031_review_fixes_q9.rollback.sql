@@ -1,4 +1,8 @@
 -- Rollback of 0031 (Q-9 review fixes): restores the 0024-0028 definitions exactly.
+-- DATA: drops private.organization_requests.applicant_reason; reasons already stored for declined requests
+-- are lost (the emails already sent are not affected). Export them first if they must be kept.
+-- Runs as one transaction, like the other rollbacks.
+begin;
 
 
 create or replace function private.email_data_fields(p_kind text, out required text[], out optional text[])
@@ -318,3 +322,12 @@ begin
   return 'emailed';
 end;
 $$;
+
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261201140000';
+  end if;
+end $$;
+commit;

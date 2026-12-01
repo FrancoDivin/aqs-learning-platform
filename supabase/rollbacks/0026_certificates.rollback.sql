@@ -33,4 +33,11 @@ drop function private.caller_manages_certificates(uuid);
 drop function private.new_certificate_code();
 drop function private.default_certificate_placements();
 drop function private.certificate_placements_error(jsonb);
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261123140000';
+  end if;
+end $$;
 commit;

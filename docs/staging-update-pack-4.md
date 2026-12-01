@@ -60,6 +60,14 @@ Any difference: **stop and record it.**
 
 After each step the old frontend must still open and sign in.
 
+**Certificates need 0031 before they are scheduled (P10 review, 2 December 2026, L5).** 0026 on its own
+has no retry cap: a certificate whose run crashed (for example on a bad template) is claimed again on every
+run. 0031 (Q-9) adds the 5-attempt cap and back-off, and the reworked `certificate-generate` claims one
+certificate at a time. Migrations are applied in number order (A-19), so 0031 comes after 0029 and 0030. Until 0031 is applied,
+do **not** schedule `certificate-generate` in step 8 (Q-9 option A, folding the fixes into 0024–0026 before
+G-A, would remove this wait). The same holds for review fix L3:
+`queue_invitation_email` re-checks the inviter's role only from 0031.
+
 ### Step 6. Secrets (Owen; names and lengths only in the log)
 `EMAIL_SEND_SECRET` (≥ 32 random characters), `CERT_GENERATE_SECRET` (≥ 32). Email provider secrets (`RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET`) only once the Resend sending domain is verified (`email-delivery.md` steps 1–3). Until then the sender answers 503 and every email stays queued; nothing is lost.
 

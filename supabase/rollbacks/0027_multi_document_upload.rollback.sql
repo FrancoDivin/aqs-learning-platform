@@ -15,4 +15,11 @@ delete from private.pending_uploads where kind = 'resource';
 alter table private.pending_uploads drop constraint pending_uploads_kind_check;
 alter table private.pending_uploads
   add constraint pending_uploads_kind_check check (kind in ('video', 'thumbnail', 'submission', 'caption'));
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261123150000';
+  end if;
+end $$;
 commit;

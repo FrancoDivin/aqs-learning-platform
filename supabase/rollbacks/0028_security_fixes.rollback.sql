@@ -77,4 +77,11 @@ comment on function public.course_people(uuid[]) is
 revoke execute on function public.course_people(uuid[]) from public, anon, service_role;
 grant execute on function public.course_people(uuid[]) to authenticated;
 
+-- Remove the migration-history row, like the earlier rollbacks (P10 review 2 Dec, L4).
+do $$
+begin
+  if to_regclass('supabase_migrations.schema_migrations') is not null then
+    delete from supabase_migrations.schema_migrations where version = '20261123160000';
+  end if;
+end $$;
 commit;
