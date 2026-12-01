@@ -289,6 +289,8 @@ select set_eq(
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1), course staff and own Org Admins
             ('public.begin_lesson_resource_upload(uuid, text, text, bigint)'),  -- 0027 (A10), course staff of an editable draft
             ('public.finish_lesson_resource_upload(uuid, text, boolean)'),  -- 0027 (A10), course staff of an editable draft
+            ('public.begin_course_resource_upload(uuid, text, text, bigint)'),  -- 0030 (A10 course documents), course staff of an editable draft
+            ('public.finish_course_resource_upload(uuid, text, boolean)'),  -- 0030 (A10 course documents), course staff of an editable draft
             ('public.certificate_templates(uuid)'),  -- 0026 (A11)
             ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
             ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
@@ -416,6 +418,8 @@ select set_eq(
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1)
             ('public.begin_lesson_resource_upload(uuid, text, text, bigint)'),  -- 0027 (A10)
             ('public.finish_lesson_resource_upload(uuid, text, boolean)'),  -- 0027 (A10)
+            ('public.begin_course_resource_upload(uuid, text, text, bigint)'),  -- 0030 (A10)
+            ('public.finish_course_resource_upload(uuid, text, boolean)'),  -- 0030 (A10)
             ('public.certificate_templates(uuid)'),  -- 0026 (A11)
             ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
             ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
