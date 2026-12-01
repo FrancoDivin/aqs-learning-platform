@@ -13,7 +13,7 @@ the owner's authorisation (CLAUDE.md). Never paste secrets into the repository, 
 | Google | Built and in use | Done earlier (staging) | Working on staging (earlier evidence) |
 | Email and password | Built; tested with a mocked Supabase API | Not done | Not verified |
 | Apple | Built; tested with a mocked Supabase API | Not done | Not verified |
-| LinkedIn | **Not built yet** (the code still offers Facebook; frontend change for Franco) | Not done | Not verified |
+| LinkedIn | Built on Franco's P7 branch `fe/p7-sign-in-options` (not merged; reported tested with a mocked Supabase API) | Not done | Not verified |
 
 ## Shared settings (Supabase dashboard → Authentication → URL configuration)
 
@@ -33,7 +33,11 @@ Supabase dashboard → Authentication → Providers → Email:
    set up custom SMTP (Authentication → Emails → SMTP) with an AQS sending address, and review the
    "Confirm signup" template text.
 
-Not built: password reset ("Forgot password?"). It needs its own design and approval (D42, open).
+Password reset ("Forgot your password?", `/forgot-password`, `/reset-password`): built on Franco's P7
+branch (not merged). Identity note: today Supabase saves the password without adding an `email` identity
+(supabase/auth issue #2472; fixes #2425 and #2509 are open). If a future version adds one, a Google staff
+member keeps existing access but, until 0029 is applied, loses new invitations and company-email joining
+(sandbox evidence, 1 Dec 2026). Release it with or after 0029 (Owen decides).
 
 ## Apple
 
@@ -105,7 +109,8 @@ Until 0029 is applied, staff should keep signing in with Google.
      organization;
    - email: the confirmation email arrives, its link signs the person in, and a wrong password shows
      "The email address or password is not right";
-   - an invitation link cannot be accepted with that account (staff access stays Google-only).
+   - until 0029 is applied: an invitation link cannot be accepted with that account (staff access stays
+     Google-only); after 0029: it can, only when its verified email is exactly the invited address.
 
 ## Local development
 
