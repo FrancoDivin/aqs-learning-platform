@@ -467,7 +467,7 @@ export type Database = {
       lesson_resources: {
         Row: {
           id: string
-          lesson_id: string
+          lesson_id: string | null
           course_id: string
           storage_path: string
           file_name: string
@@ -480,7 +480,7 @@ export type Database = {
         }
         Insert: {
           id?: string
-          lesson_id?: string
+          lesson_id?: string | null
           course_id?: string
           storage_path?: string
           file_name?: string
@@ -493,7 +493,7 @@ export type Database = {
         }
         Update: {
           id?: string
-          lesson_id?: string
+          lesson_id?: string | null
           course_id?: string
           storage_path?: string
           file_name?: string
@@ -1021,6 +1021,7 @@ export type Database = {
       archive_course: { Args: { p_course: string; p_reason: string }; Returns: undefined }
       assign_course: { Args: { p_course: string; p_user: string; p_due_at?: string }; Returns: string }
       attach_verified_youtube: { Args: { p_submission: string; p_youtube_id: string; p_confirmations: Json }; Returns: undefined }
+      begin_course_resource_upload: { Args: { p_course: string; p_file_name: string; p_content_type: string; p_size_bytes: number }; Returns: string }
       begin_course_thumbnail_upload: { Args: { p_course: string; p_content_type: string }; Returns: string }
       begin_lesson_captions: { Args: { p_lesson: string; p_language: string }; Returns: string }
       begin_lesson_resource_upload: { Args: { p_lesson: string; p_file_name: string; p_content_type: string; p_size_bytes: number }; Returns: string }
@@ -1048,7 +1049,7 @@ export type Database = {
       decide_content_review: { Args: { p_submission: string; p_decision: string; p_reason?: string }; Returns: undefined }
       decide_course_correction: { Args: { p_correction: string; p_approve: boolean; p_reason?: string }; Returns: undefined }
       decline_course_publication: { Args: { p_course: string; p_reason: string }; Returns: undefined }
-      decline_organization_request: { Args: { p_id: string; p_note: string }; Returns: undefined }
+      decline_organization_request: { Args: { p_id: string; p_note: string; p_applicant_reason?: string }; Returns: undefined }
       delete_course_module: { Args: { p_module: string }; Returns: undefined }
       delete_lesson: { Args: { p_lesson: string }; Returns: undefined }
       delete_lesson_resource: { Args: { p_resource: string }; Returns: undefined }
@@ -1057,6 +1058,7 @@ export type Database = {
       disable_domain_admission: { Args: { p_domain_id: string }; Returns: undefined }
       domain_verification_target: { Args: { p_domain_id: string }; Returns: Json }
       enrol_in_course: { Args: { p_course: string }; Returns: string }
+      finish_course_resource_upload: { Args: { p_course: string; p_path: string; p_downloadable: boolean }; Returns: string }
       finish_course_thumbnail_upload: { Args: { p_course: string; p_path: string }; Returns: undefined }
       finish_lesson_captions: { Args: { p_lesson: string }; Returns: undefined }
       finish_lesson_resource_upload: { Args: { p_lesson: string; p_path: string; p_downloadable: boolean }; Returns: string }
@@ -1076,7 +1078,7 @@ export type Database = {
       organization_domains: { Args: { p_org: string }; Returns: { id: string | null; domain: string | null; verified_at: string | null; admission_enabled: boolean | null; admission_paused: boolean | null; last_checked_at: string | null; last_check_outcome: string | null; txt_name: string | null; txt_value: string | null; created_at: string | null }[] }
       organization_members: { Args: { p_org: string }; Returns: { user_id: string | null; full_name: string | null; email: string | null; roles: Database['public']['Enums']['org_role'][] | null; member_since: string | null }[] }
       organization_profile: { Args: { p_org: string }; Returns: { organization_type: string | null; country: string | null; website: string | null; contact_name: string | null; contact_email: string | null; updated_at: string | null }[] }
-      organization_request_detail: { Args: { p_id: string }; Returns: { id: string | null; reference: string | null; organization_name: string | null; organization_type: string | null; country: string | null; website: string | null; contact_name: string | null; contact_email: string | null; contact_role: string | null; contact_phone: string | null; learner_range: string | null; training_needs: string | null; wants_domain_admission: boolean | null; email_domain: string | null; proposed_admin_emails: string[] | null; status: string | null; submitted_at: string | null; review_started_by_name: string | null; review_started_at: string | null; decided_by_name: string | null; decided_at: string | null; decision_note: string | null; org_id: string | null; organization_description: string | null; address: string | null; representative_name: string | null; representative_title: string | null; proposed_admins: Json | null; terms_version: string | null; terms_accepted_at: string | null }[] }
+      organization_request_detail: { Args: { p_id: string }; Returns: { id: string | null; reference: string | null; organization_name: string | null; organization_type: string | null; country: string | null; website: string | null; contact_name: string | null; contact_email: string | null; contact_role: string | null; contact_phone: string | null; learner_range: string | null; training_needs: string | null; wants_domain_admission: boolean | null; email_domain: string | null; proposed_admin_emails: string[] | null; status: string | null; submitted_at: string | null; review_started_by_name: string | null; review_started_at: string | null; decided_by_name: string | null; decided_at: string | null; decision_note: string | null; org_id: string | null; organization_description: string | null; address: string | null; representative_name: string | null; representative_title: string | null; proposed_admins: Json | null; terms_version: string | null; terms_accepted_at: string | null; applicant_reason: string | null }[] }
       organization_request_document_access: { Args: { p_document: string }; Returns: { bucket: string | null; object_path: string | null; file_name: string | null; content_type: string | null }[] }
       organization_request_documents: { Args: { p_id: string }; Returns: { id: string | null; file_name: string | null; content_type: string | null; size_bytes: number | null; uploaded: boolean | null; created_at: string | null }[] }
       organization_request_history: { Args: { p_id: string }; Returns: { occurred_at: string | null; event: string | null; from_status: string | null; to_status: string | null; actor_name: string | null; note: string | null }[] }
