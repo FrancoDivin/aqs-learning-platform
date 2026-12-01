@@ -985,6 +985,41 @@ No approval decision has changed. D1 colours, D24 unavailable navigation and the
 
 **Open:** the owner's written confirmation; Apple and Facebook developer accounts (owner); whether email confirmation is required (recommended: yes); the password policy in Supabase Auth; password reset (not built; needs its own design and approval); the sign-in and sign-up designs for the new options (built in the existing layout and components).
 
+**Amended 1 December 2026 (owner decision, scope clarification).** Owen replaced Facebook with LinkedIn.
+The approved sign-in and sign-up methods are now: **email (with a password), Google, Apple and LinkedIn**.
+Facebook is removed from scope. Task IDs and their order are unchanged (CFI-8 and P7 now mean LinkedIn
+where they say Facebook). Everything else in D42 still applies to LinkedIn in the same way:
+- LinkedIn uses Supabase Auth's **LinkedIn (OIDC)** provider (provider name `linkedin_oidc`, scopes
+  `openid`, `profile`, `email`). The older `linkedin` provider is deprecated and must not be used.
+- A LinkedIn account is a learner account only. Staff access stays Google-only (D33, D40): a LinkedIn
+  account cannot accept an invitation or be admitted by company email, even with a work address.
+- Not authorised by this amendment: creating the LinkedIn developer app, secrets or any hosted Auth
+  setting. These need Owen's separate approval.
+- Open: the D33 redesign below.
+
+**Authentication design requirements (owner, 1 December 2026).** Owen approved these as design
+requirements, not as implementation changes. Nothing in code, migrations, provider settings or hosted
+Auth settings changes until Owen separately approves each design and change.
+- *Identity linking.* People may use any available sign-in method. Several securely linked methods lead
+  to one AQS account. Linking must prove ownership of both the existing account and the new identity.
+  Adding a method must not, by itself, remove organisation eligibility or membership. Organisation
+  access, invitations, domain verification, approval, roles and permissions stay independently enforced.
+  D33 must be reviewed and a safe redesign proposed; D33 itself is unchanged until Owen approves the
+  design and its migration.
+- *Sessions.* Standard session: 30 minutes of inactivity, 12 hours at most. Remember Me: kept for
+  30 days, ends after 30 days of inactivity. A warning 2 minutes before a session ends. Standard and
+  Remember Me have separate policies, and Remember Me works with all four methods. Sessions are
+  server-controlled. Signing out, a password change, account recovery and removed access end the
+  sessions they affect. Sensitive actions may ask the person to sign in again. Platform Admin accounts
+  get stronger protection. Central or per-organisation session policies may come later.
+- These requirements belong to the existing tasks CFI-8 (P7) and N-9 / N-10 (P15). No task is added.
+- *Approved later the same day (owner):* the D33 redesign R1 with two security amendments ((a) an
+  unverified secondary identity does not block an otherwise independently verified identity; (b) an
+  identity with a different email is not assumed to be the same person and needs secure linking or
+  account recovery), and the S1 initial session design. Exact Platform Admin session limits are not
+  yet approved. Implementation still goes through Owen's authorship, SQL approval and hosted-settings
+  gates.
+
 ## D43 — Owner decisions C1–C4 and the approved brief scope (owner, 23 November 2026)
 
 *Source: the owner's "Confirmed owner decisions and implementation authority" and "Maximum parallel implementation directive" (23 November 2026), and the comprehensive brief Parts 1–18. Settled requirements, not proposals.*
