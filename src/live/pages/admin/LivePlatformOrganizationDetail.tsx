@@ -10,6 +10,7 @@ import { DomainsCard } from '../../components/DomainsCard'
 import { LiveShell } from '../../components/LiveShell'
 import { invitationActions, type InvitationSent } from '../../data/orgAdmin'
 import { organizationProfile, originRequest, setOrganizationProfile, type OrganizationProfile } from '../../data/onboarding'
+import { useSession } from '../../session-context'
 import { getOrganization, orgAdminMemberships, platformActions, platformInvitations, platformReport } from '../../data/platform'
 import { formatDate } from '../../learner-model'
 import { platformShell } from '../../navigation'
@@ -29,6 +30,7 @@ type Invite = Awaited<ReturnType<typeof platformInvitations>>[number]
 
 export default function LivePlatformOrganizationDetail() {
   const { orgId = '' } = useParams()
+  const { userId } = useSession()
   const data = useResource(async () => {
     const org = await getOrganization(orgId)
     if (!org) return null
@@ -37,12 +39,12 @@ export default function LivePlatformOrganizationDetail() {
     const [report, admins, invitations, profile, origin] = await Promise.all([
       platformReport(orgId),
       orgAdminMemberships(orgId),
-      platformInvitations(orgId),
+      platformInvitations(orgId, userId),
       organizationProfile(orgId).catch(() => undefined),
       originRequest(orgId).catch(() => null),
     ])
     return { org, row: report[0] ?? null, admins, invitations, profile, origin, loadedAt: Date.now() }
-  }, orgId)
+  }, `${orgId}:${userId}`)
   const location = useLocation()
   const created = (location.state as { created?: string } | null)?.created
   const [email, setEmail] = useState('')

@@ -60,6 +60,12 @@ type CoursePeopleRow = {
  */
 async function coursePeople(ids: string[]): Promise<Map<string, CoursePeopleRow>> {
   if (ids.length === 0) return new Map()
+  // 0028: at most 200 ids per call, so larger lists are asked for in batches.
+  if (ids.length > 200) {
+    const out = new Map<string, CoursePeopleRow>()
+    for (let i = 0; i < ids.length; i += 200) for (const [k, v] of await coursePeople(ids.slice(i, i + 200))) out.set(k, v)
+    return out
+  }
   const { data, error } = await client().rpc('course_people', { p_courses: ids })
   if (error?.code === 'PGRST202') {
     // Transition only: a database without migration 0014 has no course_people yet, and still
