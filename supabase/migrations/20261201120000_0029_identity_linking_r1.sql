@@ -1,8 +1,8 @@
 -- =============================================================================
 -- Migration 0029: identity linking without losing access (D33 redesign R1).
--- PREPARED BY CLAUDE AS A REFERENCE FOR OWEN (1 December 2026). Owen approved R1 and its two security
--- amendments on 1 December 2026; both are included below. Owen authors the final migration.
--- Not applied anywhere. Needs Owen's SQL approval (G-A order: after 0028) before it is applied.
+-- Authored by Claude under Owen's authorisation of 2 December 2026. Owen approved R1 and its two security
+-- amendments on 1 December 2026; both are included below.
+-- Not applied anywhere. Needs Owen's written SQL approval before merge (A-19); order: after 0028.
 -- Rollback: supabase/rollbacks/0029_identity_linking_r1.rollback.sql.
 --
 -- What changes (owner requirements of 1 December 2026, decisions D42):

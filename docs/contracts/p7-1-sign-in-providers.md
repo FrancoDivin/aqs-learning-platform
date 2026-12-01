@@ -1,8 +1,8 @@
 # Contract p7-1: sign-in providers and invitation identity
 
 Plan tasks: CFI-8 (P7)
-Status: draft (1 December 2026, prepared by Claude for Franco to review and Owen to approve)
-Migration number reserved: 0029 (D33 redesign R1 with its two amendments, design approved by Owen; reference on `be/p7-d33-r1`; SQL not yet approved)
+Status: draft (updated 2 December 2026). Backend side written by Claude under Owen's authorisation of 2 December 2026. Waiting for Franco's agreement.
+Migration number reserved: 0029 (`supabase/migrations/20261201120000_0029_identity_linking_r1.sql`, D33 redesign R1 with both approved amendments)
 
 Approved sign-in methods (Owen, 1 December 2026; decisions D42): **email, Google, Apple, LinkedIn**.
 Facebook is not included.

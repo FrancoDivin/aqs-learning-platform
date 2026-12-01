@@ -8,6 +8,7 @@
 --   0025: organization_requests.applicant_reason (A4), organization_request_detail (returns it),
 --         decline_organization_request(uuid, text, text default null) (A4: reason sent to the applicant)
 --   0026: claim_certificates, record_certificate_result (review M2 retry cap and back-off; A11 attachment)
+-- Not applied anywhere. Needs Owen's written SQL approval before merge (A-19).
 -- Rollback: supabase/rollbacks/0031_review_fixes_q9.rollback.sql
 -- =============================================================================
 

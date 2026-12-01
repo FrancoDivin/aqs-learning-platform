@@ -1,9 +1,8 @@
 # Contract p11-a10: course-level documents
 
 Plan tasks: A10 (P11 gap: documents for the whole course, not one lesson)
-Status: draft (2 December 2026, prepared by Claude for Franco to review and Owen to approve). Not agreed.
-Migration number reserved: none yet. The reference uses 0030 (`be/a10-course-documents` `910a85c`), after
-0029. Owen reserves the real number and authors the migration (A-19).
+Status: draft (updated 2 December 2026). Backend side written by Claude under Owen's authorisation of 2 December 2026. Waiting for Franco's agreement.
+Migration number reserved: 0030 (`supabase/migrations/20261201130000_0030_course_documents.sql`), after 0029.
 
 A course document is a `lesson_resources` row with `lesson_id` null. The rules for who may see and open a
 file are the existing ones (0007, 0010, 0027), unchanged.

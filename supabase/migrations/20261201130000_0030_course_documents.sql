@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 0030: course-level documents (A10, second half; brief Part 9.3).
--- PREPARED BY CLAUDE AS A REFERENCE FOR OWEN (1 December 2026). The 25 Nov version was lost (Q-9);
--- this is a fresh design. Not applied anywhere. Owen authors the final migration and approves the SQL.
+-- Authored by Claude under Owen's authorisation of 2 December 2026. The 25 Nov version was lost (Q-9);
+-- this is a fresh design. Not applied anywhere. Needs Owen's written SQL approval before merge (A-19).
 -- Order: after 0028 (and after 0029 if 0029 goes first). Rollback:
 -- supabase/rollbacks/0030_course_documents.rollback.sql. Tests: 089_course_documents.test.sql.
 --
