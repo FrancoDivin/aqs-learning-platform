@@ -456,8 +456,6 @@ export const authoring = {
       throw error
     }
   },
-  setYoutube: (lessonId: string, youtubeId: string, attest: boolean) =>
-    rpc('set_lesson_youtube', { p_lesson: lessonId, p_youtube_id: youtubeId, p_attest_non_sensitive: attest }),
   clearVideo: (lessonId: string) => rpc('clear_lesson_video', { p_lesson: lessonId }),
 
   requestPreview: (lessonId: string) => rpc('request_lesson_preview', { p_lesson: lessonId }),
