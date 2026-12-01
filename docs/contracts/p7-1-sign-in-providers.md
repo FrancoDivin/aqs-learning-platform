@@ -83,8 +83,15 @@ change a password (Supabase "secure password change") is part of the session des
 `/sign-in`, `/sign-up`, `/auth/callback`, `/forgot-password`, `/reset-password`, the invitation page, and the one-time company-email join
 after sign-in.
 
+Invitation page (reference `fe/p7-password-reset` `09d4381`): the Google button keeps Google's account
+chooser. Where other methods are switched on, "Sign in another way" goes to `/sign-in?next=/invite`;
+the token waits in the tab's session storage. Before 0029 is applied, the database still accepts
+invitations only from a verified Google sign-in, so the other methods must not be switched on in a
+deployment until 0029 is there.
+
 ## Evidence
 
-Sandbox: 037 21/21 (today's rule, on `be/p7-identity-tests`); with 0029, 038 20/20, full suite 1,821
-tests in 35 files pass and rollback 0029 passes (on `be/p7-d33-r1`).
+Sandbox: with 0029 and Owen's two R1 amendments, 038 28/28, full suite 1,829 tests in 35 files pass and
+rollback 0029 passes (on `be/p7-d33-r1` `91dd1ad`). 037 (`be/p7-identity-tests`) records the pre-R1 rule
+and is superseded.
 Staging: not yet. Each provider is checked on staging after Owen configures it (P7 acceptance).
