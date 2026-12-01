@@ -71,20 +71,24 @@ Notes: LinkedIn sends the person's name and their primary email address. People 
 address on LinkedIn. That does **not** give them staff access: invitations and company-email joining
 need a verified Google identity (D33, D40).
 
-## Identity linking (decision needed before P7 on staging)
+## Identity linking
 
 Supabase Auth links a new sign-in to an existing account when both have the same verified email
-address. If a person who first signed in with Google later signs in with LinkedIn, Apple or email
-using the same address, their account gets a second identity. The D33 rule then refuses that account
-for invitations and company-email joining ("any identity from another provider blocks access", 0006
-and 0015). This is safe (it fails closed) but will confuse staff, especially with LinkedIn, where work
-addresses are common. Owen to choose one:
+address, and it does not link to an account whose address is unverified. Today, D33 refuses invitations
+and company-email joining for any account that has an identity from a provider other than Google
+("any identity from another provider blocks access", 0006 and 0015). So a Google account that gains an
+Apple, LinkedIn or email identity loses that access. That conflicts with Owen's requirement of
+1 December 2026 (decisions D42): adding a method must not, by itself, remove eligibility.
 
-- **Keep D33 as it is (recommended for the first release):** staff are told to sign in with Google
-  only; the sign-in and invitation screens explain this; the support runbook explains how to remove an
-  extra identity. No database change.
-- **Change D33** so a matching verified Google identity is enough even if other identities exist.
-  This weakens a security rule and needs a new migration, tests and Owen's SQL approval.
+A redesign (R1) has been drafted for Owen's review. It is not applied anywhere and D33 is unchanged until
+Owen approves it and authors the migration. The proposal and its sandbox results are in the project docs
+(`claude/auth-design-proposals-2026-12-01.md`). In short:
+- Invitations: accepted by any approved method that proves the invited address (verified email).
+- Company-email joining (D40): still needs a verified Google Workspace identity with a matching domain,
+  but other linked identities no longer block it.
+- Kept: an unverified identity that claims the same address still blocks access (pre-account takeover guard).
+
+Until R1 is approved, staff should keep signing in with Google.
 
 ## Switching a method on
 
