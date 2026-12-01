@@ -20,6 +20,8 @@
     "test:db:onboarding-concurrency": "bash scripts/db-sandbox/onboarding-concurrency-check.sh",
     "test:db:email-race": "bash scripts/db-sandbox/email-webhook-race-check.sh",
     "test:db:rollback": "bash scripts/db-sandbox/rollback-check.sh",
+    "db:types": "bash scripts/db-sandbox/generate-types.sh",
+    "check:db-types": "bash scripts/db-sandbox/generate-types.sh --check",
     "test:staging": "node tests/api/staging-checks.mjs",
     "test:staging:guards": "node --test tests/api/staging-checks.guards.test.mjs"
   },
