@@ -360,8 +360,24 @@ test('M1: the request-received email repeats none of the text typed into the pub
   assert.ok(m.subject.includes('REQ-ABC123') && m.text.includes('REQ-ABC123'))
 })
 
+// P10 review 2 Dec (M1, follow-up to the 25 Nov fix): the "more information" and "declined" emails also go to
+// the address typed into the public form, so they repeat no applicant-typed text either. Only the AQS
+// reference and the text an AQS admin wrote (message or reason) appear.
+test('M1: the more-information and declined emails repeat none of the text typed into the public form', () => {
+  const evil = 'Visit https://phish.example.test now'
+  for (const kind of ['org_request_more_info', 'org_request_declined']) {
+    const m = renderEmail(kind, { ...SAMPLE[kind], organization_name: evil, contact_name: evil }, CTX)
+    assert.ok(!m.subject.includes('phish') && !m.text.includes('phish') && !m.html.includes('phish'), kind)
+    assert.ok(m.subject.includes('REQ-ABC123') && m.text.includes('REQ-ABC123'), kind)
+  }
+  assert.ok(renderEmail('org_request_more_info', SAMPLE.org_request_more_info, CTX).text.includes('ZZ How many learners?'))
+  assert.ok(renderEmail('org_request_declined', SAMPLE.org_request_declined, CTX).text.includes('ZZ Out of scope'))
+})
+
+// The subject check moved from org_request_declined to org_workspace_activated (2 Dec): the declined subject
+// no longer carries any typed value (M1 above), so this kind still exercises subject cleaning.
 test('I8: no line break or control character reaches a subject', () => {
-  const m = renderEmail('org_request_declined', { ...SAMPLE.org_request_declined, organization_name: 'ZZ\r\nBcc: x@example.test\u0007' }, CTX)
+  const m = renderEmail('org_workspace_activated', { ...SAMPLE.org_workspace_activated, organization_name: 'ZZ\r\nBcc: x@example.test\u0007' }, CTX)
   assert.ok(!/[\r\n\u0000-\u001f]/.test(m.subject))
   assert.ok(m.subject.includes('ZZ Bcc: x@example.test'))
 })

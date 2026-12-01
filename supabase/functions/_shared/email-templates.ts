@@ -300,25 +300,28 @@ export function emailContent(kind: string, data: unknown, ctx: RenderContext): E
       }
     }
     case 'org_request_more_info':
+      // P10 review 2 Dec (M1): like org_request_received, this goes to an unverified address typed into the
+      // public form, so it repeats none of the applicant's text. Only the reference and the admin's message.
       return {
         subject: `More information needed for your workspace request (${f.reference})`,
         preheader: 'We need a few more details before we can continue.',
         heading: 'We need a little more information',
         blocks: [
-          { p: hello(f.contact_name) },
-          { p: ['Thank you for your request to bring ', PLATFORM_NAME, ' to ', { strong: f.organization_name }, ` (reference ${f.reference}). Before we can continue, we need a few more details.`] },
+          { p: hello(undefined) },
+          { p: ['Thank you for your request to bring ', PLATFORM_NAME, ` to your organization (reference ${f.reference}). Before we can continue, we need a few more details.`] },
           ...(f.message ? [{ quote: f.message }] : []),
           { p: [{ strong: 'Please reply to this email with the details' }, ', quoting your reference.'] },
         ],
       }
     case 'org_request_declined':
+      // P10 review 2 Dec (M1): same rule; only the reference and the reason an AQS admin wrote.
       return {
-        subject: `Your workspace request for ${f.organization_name} (${f.reference})`,
+        subject: `About your workspace request (${f.reference})`,
         preheader: 'An update on your workspace request.',
         heading: 'About your workspace request',
         blocks: [
-          { p: hello(f.contact_name) },
-          { p: [`Thank you for your interest in ${PLATFORM_NAME}. After reviewing your request for `, { strong: f.organization_name }, ` (reference ${f.reference}), we're not able to set up a workspace at this time.`] },
+          { p: hello(undefined) },
+          { p: [`Thank you for your interest in ${PLATFORM_NAME}. After reviewing your request (reference ${f.reference}), we're not able to set up a workspace at this time.`] },
           ...(f.reason ? [{ quote: f.reason }] : []),
           { p: ['If you have questions, reply to this email quoting your reference.'] },
         ],
