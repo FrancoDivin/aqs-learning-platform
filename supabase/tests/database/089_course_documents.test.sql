@@ -4,6 +4,7 @@
 -- People: PA 9f0 | Org A: ADM 9f1 org admin | INS 9f2 instructor (staff) | IN2 9f3 instructor (not
 --         staff) | LRN 9f4 learner | Org B: OTH 9f5 instructor, OAD 9f6 org admin
 -- Course C (Org A, organization-only, draft): module M, reading lesson R
+-- Tests 28-32: learners, after Course C is published and assigned (approval by the org admin).
 -- =============================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -58,7 +59,7 @@ create function pg_temp.course_files(p_course uuid) returns text language sql se
 $$;
 grant execute on function pg_temp.course_files(uuid) to authenticated;
 
-select plan(27);
+select plan(32);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   (pg_temp.u('9f0'), 'cpa@example.test',  '{"full_name": "Pat Platform"}'),
@@ -167,6 +168,33 @@ select lives_ok($$ select public.update_lesson_resource((select id from public.l
   'staff rename a course document and make it downloadable');
 select lives_ok($$ select public.delete_lesson_resource((select id from public.lesson_resources where file_name = 'handbook.pdf')) $$,
   'staff delete a course document');
+reset role;
+
+-- 28-32. Learners: an enrolled learner of the published course sees the course documents and opens
+-- the downloadable ones (A10 learner side; same 0007/0010 rules as lesson files) -------------------------
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u('9f4'));
+select is((select count(*)::int from public.lesson_resources where course_id = pg_temp.id('c') and lesson_id is null), 0,
+  'a learner sees no course document while the course is a draft');
+select pg_temp.act_as(pg_temp.u('9f2'));
+select set_config('t.p3', public.begin_course_resource_upload(pg_temp.id('c'), 'notes.pdf', 'application/pdf', 4096), true);
+select pg_temp.upload(pg_temp.s('p3'));
+select public.finish_course_resource_upload(pg_temp.id('c'), pg_temp.s('p3'), false);
+select public.request_course_publication(pg_temp.id('c'));
+select pg_temp.act_as(pg_temp.u('9f1'));
+select public.approve_course_publication(pg_temp.id('c'));
+select public.assign_course(pg_temp.id('c'), pg_temp.u('9f4'));
+select pg_temp.act_as(pg_temp.u('9f4'));
+select is((select string_agg(file_name || ':' || downloadable, ',' order by file_name) from public.lesson_resources
+            where course_id = pg_temp.id('c') and lesson_id is null), 'notes.pdf:false,syllabus-2027.pdf:true',
+  'the assigned learner sees both course documents of the published course');
+select is((select count(*)::int from public.media_access('resource', (select id from public.lesson_resources where file_name = 'syllabus-2027.pdf'))), 1,
+  'the learner may open a downloadable course document');
+select throws_ok($$ select * from public.media_access('resource', (select id from public.lesson_resources where file_name = 'notes.pdf')) $$,
+  '42501', 'AQS: not permitted', 'the learner may not open a course document that is not downloadable (L7a)');
+select pg_temp.act_as(pg_temp.u('9f3'));
+select is((select count(*)::int from public.lesson_resources where course_id = pg_temp.id('c')), 0,
+  'a member of the same organisation who is not enrolled sees no course document');
 reset role;
 
 select * from finish();
