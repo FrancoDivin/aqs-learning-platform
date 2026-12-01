@@ -20,7 +20,7 @@ begin
   end loop;
 end $$;
 
-select plan(25);
+select plan(28);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-0000000008a0', 'pa8@example.test', '{}'),
@@ -60,6 +60,7 @@ insert into public.invitations (org_id, email, role, token_hash, invited_by) val
   ('00000000-0000-4000-8000-0000000008f0', 'pw.unconfirmed@example.test', 'learner', sha256(convert_to('token-r1-pwno-0123456789abcdefghijklmnopq', 'UTF8')), '00000000-0000-4000-8000-0000000008a0'),
   ('00000000-0000-4000-8000-0000000008f0', 'planted@gmail.com', 'learner', sha256(convert_to('token-r1-plnt-0123456789abcdefghijklmnopq', 'UTF8')), '00000000-0000-4000-8000-0000000008a0'),
   ('00000000-0000-4000-8000-0000000008f0', 'other.addr@gmail.com', 'learner', sha256(convert_to('token-r1-othr-0123456789abcdefghijklmnopq', 'UTF8')), '00000000-0000-4000-8000-0000000008a0'),
+  ('00000000-0000-4000-8000-0000000008f0', 'someone.else@corp.test', 'learner', sha256(convert_to('token-r1-diff-0123456789abcdefghijklmnopq', 'UTF8')), '00000000-0000-4000-8000-0000000008a0'),
   ('00000000-0000-4000-8000-0000000008f0', 'li.person@northgate.test', 'instructor', sha256(convert_to('token-r1-wrng-0123456789abcdefghijklmnopq', 'UTF8')), '00000000-0000-4000-8000-0000000008a0');
 
 -- 1-2. The helpers stay closed to clients
@@ -81,13 +82,12 @@ select throws_ok($$ select public.accept_invitation('token-r1-pwno-0123456789abc
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000008a1","role":"authenticated"}', true);
 select throws_ok($$ select public.accept_invitation('token-r1-appl-0123456789abcdefghijklmnopq') $$, '42501', null, 'a verified account cannot accept someone else''s invitation');
 
--- 9-11. Linking another provider no longer removes eligibility; the takeover guard stays
+-- 9-11. Linking another provider no longer removes eligibility; amendment (a)
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000008a7","role":"authenticated"}', true);
 select lives_ok($$ select public.accept_invitation('token-r1-othr-0123456789abcdefghijklmnopq') $$, 'a Google account with a linked LinkedIn identity (different address) still accepts');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000008a6","role":"authenticated"}', true);
-select is((select count(*)::int from public.preview_invitation('token-r1-plnt-0123456789abcdefghijklmnopq')), 0, 'guard: an unverified identity claiming the same address blocks preview');
-select throws_ok($$ select public.accept_invitation('token-r1-plnt-0123456789abcdefghijklmnopq') $$, '42501',
-  'AQS: this invitation needs a verified account with the invited email', 'guard: and blocks acceptance, with the provider-neutral message');
+select is((select count(*)::int from public.preview_invitation('token-r1-plnt-0123456789abcdefghijklmnopq')), 1, 'amendment (a): an unverified secondary identity does not block the verified one (preview)');
+select lives_ok($$ select public.accept_invitation('token-r1-plnt-0123456789abcdefghijklmnopq') $$, 'amendment (a): nor acceptance');
 
 -- 12-15. Domain admission (D40) stays Google Workspace only, but a linked identity no longer blocks it
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000008a5","role":"authenticated"}', true);
@@ -130,6 +130,18 @@ select throws_ok($$ insert into auth.users (id, email) values ('00000000-0000-40
   'an account without an email address is still refused (0002, unchanged)');
 select is((select count(*)::int from public.profiles where id = '00000000-0000-4000-8000-0000000008a9'), 0,
   'and no profile is created for it');
+
+-- 26-28. Amendment (b): an identity with a different email proves nothing for that address
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000008a7","role":"authenticated"}', true);
+select is((select count(*)::int from public.preview_invitation('token-r1-diff-0123456789abcdefghijklmnopq')), 0,
+  'amendment (b): a linked LinkedIn identity with another address does not reveal that address''s invitation');
+select throws_ok($$ select public.accept_invitation('token-r1-diff-0123456789abcdefghijklmnopq') $$, '42501',
+  'AQS: this invitation needs a verified account with the invited email',
+  'amendment (b): nor accept it (that needs secure linking or account recovery, not an identity row)');
+reset role;
+select is((select status::text from public.invitations where email = 'someone.else@corp.test'), 'pending',
+  'amendment (b): the invitation stays pending');
 
 select * from finish();
 rollback;

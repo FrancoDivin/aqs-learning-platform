@@ -158,8 +158,10 @@ select is((select count(*)::int from public.preview_invitation('token-v6-strn-01
   'email_verified as the string "true" previews nothing');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e6","role":"authenticated"}', true);
-select is((select count(*)::int from public.preview_invitation('token-v6-cont-0123456789abcdefghijklmnop')), 0,
-  'contradictory Google identities preview nothing (strict, P1)');
+-- CHANGED by migration 0029 (D33 R1, Owen's amendment (a), 1 Dec 2026): an unverified secondary identity no
+-- longer blocks an otherwise independently verified identity. Was: previews nothing (strict P1).
+select is((select count(*)::int from public.preview_invitation('token-v6-cont-0123456789abcdefghijklmnop')), 1,
+  'R1 (a): a verified Google identity is not blocked by a second, unverified Google identity');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e7","role":"authenticated"}', true);
 select is((select count(*)::int from public.preview_invitation('token-v6-wsok-0123456789abcdefghijklmnop')), 1,
@@ -188,8 +190,9 @@ select throws_ok($$ select public.accept_invitation('token-v6-noid-0123456789abc
   'an account with no Google identity cannot accept');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e6","role":"authenticated"}', true);
-select throws_ok($$ select public.accept_invitation('token-v6-cont-0123456789abcdefghijklmnop') $$, '42501', null,
-  'contradictory Google identities cannot accept');
+-- CHANGED by 0029 (R1 amendment (a)). Was: cannot accept.
+select lives_ok($$ select public.accept_invitation('token-v6-cont-0123456789abcdefghijklmnop') $$,
+  'R1 (a): the verified Google identity accepts despite a second, unverified one');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 select lives_ok($$ select public.accept_invitation('token-v6-gmail-0123456789abcdefghijklmnop') $$,
@@ -206,10 +209,12 @@ select throws_ok($$ select public.accept_invitation('token-v6-glml-0123456789abc
 -- 24-25. Pre-account guard: a verified Google identity plus an email identity is refused ---
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000eb","role":"authenticated"}', true);
-select is((select count(*)::int from public.preview_invitation('token-v6-mixd-0123456789abcdefghijklmnop')), 0,
-  'an account with a verified Google identity AND an email identity previews nothing (pre-account guard)');
-select throws_ok($$ select public.accept_invitation('token-v6-mixd-0123456789abcdefghijklmnop') $$, '42501', null,
-  'an account with a verified Google identity AND an email identity cannot accept (pre-account guard)');
+-- CHANGED by 0029 (R1 amendment (a)). Was: refused by the pre-account guard. Supabase Auth does not link a
+-- new identity to an account whose email is unverified, and removes unconfirmed identities when it links one.
+select is((select count(*)::int from public.preview_invitation('token-v6-mixd-0123456789abcdefghijklmnop')), 1,
+  'R1 (a): a verified Google identity is not blocked by an unverified email identity');
+select lives_ok($$ select public.accept_invitation('token-v6-mixd-0123456789abcdefghijklmnop') $$,
+  'R1 (a): and it accepts its invitation');
 
 reset role;
 

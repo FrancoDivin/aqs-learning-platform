@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Migration 0029: identity linking without losing access (D33 redesign R1).
--- PREPARED BY CLAUDE FOR OWEN (1 December 2026). Owen approved the R1 design with two security
--- amendments; the amendment text has not reached Claude, so THEY ARE NOT YET IN THIS FILE.
+-- PREPARED BY CLAUDE AS A REFERENCE FOR OWEN (1 December 2026). Owen approved R1 and its two security
+-- amendments on 1 December 2026; both are included below. Owen authors the final migration.
 -- Not applied anywhere. Needs Owen's SQL approval (G-A order: after 0028) before it is applied.
 -- Rollback: supabase/rollbacks/0029_identity_linking_r1.rollback.sql.
 --
@@ -11,9 +11,13 @@
 --                              Google (D33 Gmail/Workspace rules, unchanged), or Apple, LinkedIn (OIDC)
 --                              or email, each with email_verified = JSON true and the same address.
 --        'domain_admission' -> D40 rule unchanged: a verified Google Workspace identity with matching hd.
---      Identities from other providers, or with a different email, no longer block.
---      Kept (pre-account takeover guard): an identity that claims the SAME address without
---      email_verified = JSON true blocks access.
+--      Owen's two R1 security amendments (approved 1 December 2026):
+--        (a) an unverified secondary identity does not, by itself, block an otherwise independently
+--            verified identity;
+--        (b) an identity with a different email is never treated as the same person: it proves nothing
+--            for this address. Joining such identities needs a secure linking or account-recovery process.
+--      Kept: exact verified-email matching for invitations; Google Workspace (hd) for automatic
+--      company-domain admission.
 --   2. private.caller_verified_google_email() keeps its name and signature (0022 calls it) and becomes
 --      caller_verified_email('domain_admission').
 --   3. accept_invitation and preview_invitation are re-created from 0006 with two edits only:
@@ -60,15 +64,10 @@ as $$
             or (p_purpose = 'invitation' and i.provider in ('apple', 'linkedin_oidc', 'email'))
           )
      )
-     -- Pre-account takeover guard (kept from D33): an identity that claims this same address
-     -- but is not verified blocks access, whatever its provider.
-     and not exists (
-       select 1
-         from auth.identities x
-        where x.user_id = u.id
-          and lower(x.identity_data ->> 'email') = lower(u.email)
-          and x.identity_data -> 'email_verified' is distinct from 'true'::jsonb
-     );
+     -- Owen's R1 amendments (1 December 2026): an unverified secondary identity does not block an
+     -- otherwise independently verified identity, and an identity with a different email proves nothing
+     -- about this address (linking such identities needs a secure linking or account-recovery process).
+     ;
 $$;
 comment on function private.caller_verified_email(text) is
   'D33 redesign R1 (0029): the caller''s proven email for invitations or domain admission, or null. Fail closed. Not callable by client roles.';
