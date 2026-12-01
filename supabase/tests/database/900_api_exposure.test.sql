@@ -287,6 +287,15 @@ select set_eq(
             ('public.claim_domain_membership()'),  -- 0022 (D40), any signed-in person; eligibility checked inside
             ('public.org_learning_summary(uuid)'),  -- 0023 (P5, 7-1), own Org Admins only
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1), course staff and own Org Admins
+            ('public.certificate_templates(uuid)'),  -- 0026 (A11)
+            ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
+            ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
+            ('public.activate_certificate_template(uuid)'),  -- 0026 (A11)
+            ('public.deactivate_certificate_template(uuid)'),  -- 0026 (A11)
+            ('public.my_certificates()'),  -- 0026 (A11)
+            ('public.org_certificates(uuid)'),  -- 0026 (A11)
+            ('public.certificate_file_access(text, uuid)'),  -- 0026 (A11)
+            ('authz.can_upload_certificate_template(text)'),  -- 0026 (A11)
             ('authz.can_write_course_object(text, text, boolean)'),
             ('authz.can_read_course_object(text)'),
             ('public.platform_report(uuid, organization_status)'),
@@ -403,6 +412,18 @@ select set_eq(
             ('public.claim_domain_membership()'),  -- 0022 (D40)
             ('public.org_learning_summary(uuid)'),  -- 0023 (P5, 7-1)
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1)
+            ('public.certificate_templates(uuid)'),  -- 0026 (A11)
+            ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
+            ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
+            ('public.activate_certificate_template(uuid)'),  -- 0026 (A11)
+            ('public.deactivate_certificate_template(uuid)'),  -- 0026 (A11)
+            ('public.my_certificates()'),  -- 0026 (A11)
+            ('public.org_certificates(uuid)'),  -- 0026 (A11)
+            ('public.certificate_file_access(text, uuid)'),  -- 0026 (A11)
+            ('authz.can_upload_certificate_template(text)'),  -- 0026 (A11)
+            ('public.claim_certificates(integer)'),  -- 0026 (A11), service_role only
+            ('public.record_certificate_result(uuid, boolean, text)'),  -- 0026 (A11), service_role only
+            ('public.verify_certificate(text)'),  -- 0026 (A11), service_role only
             ('private.enqueue_email(text, text, jsonb, text, uuid)'),  -- 0024 (email outbox contract), no client role
             ('public.email_claim_batch(integer)'),  -- 0024, service_role only (email-send)
             ('public.email_mark_accepted(uuid, text)'),  -- 0024, service_role only (email-send)
