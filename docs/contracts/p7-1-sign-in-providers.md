@@ -2,7 +2,7 @@
 
 Plan tasks: CFI-8 (P7)
 Status: draft (1 December 2026, prepared by Claude for Franco to review and Owen to approve)
-Migration number reserved: 0029 (D33 redesign R1, prepared on branch `be/p7-d33-r1`; not approved)
+Migration number reserved: 0029 (D33 redesign R1 with its two amendments, design approved by Owen; reference on `be/p7-d33-r1`; SQL not yet approved)
 
 Approved sign-in methods (Owen, 1 December 2026; decisions D42): **email, Google, Apple, LinkedIn**.
 Facebook is not included.
@@ -32,8 +32,10 @@ Returns: `organization_name text, role org_role, expires_at timestamptz, email_m
 (always true on a returned row). One row only when the invitation is pending, not expired, the
 organisation is not suspended, and the caller's proven email equals the invited email.
 Proven email today (D33): a verified Google identity only; any identity from another provider blocks.
-Proven email if 0029 is approved: a verified Google, Apple, LinkedIn or email identity with the same
-address; other identities do not block; an unverified identity claiming the same address still blocks.
+Proven email after 0029 (R1 and its two amendments, approved by Owen 1 Dec 2026; not yet applied): a
+verified Google, Apple, LinkedIn or email identity with exactly the same address as the account. Other
+identities do not block, including an unverified one (amendment a). An identity with a different address
+proves nothing for that address (amendment b).
 Errors: none; a refused or unknown token returns no row (it reveals nothing).
 pgTAP contract check: `035_verified_google_identity`, `037_non_google_identities` (today's rule);
 `038_identity_redesign` (rule after 0029).
