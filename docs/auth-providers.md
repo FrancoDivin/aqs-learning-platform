@@ -1,7 +1,7 @@
 # Sign-in providers: setup and verification (D42)
 
-The app's sign-in and sign-up pages (`/sign-in`, `/sign-up`) support Google, Apple, Facebook and
-email with a password through Supabase Auth. A method appears only when it is listed in the
+The app's sign-in and sign-up pages (`/sign-in`, `/sign-up`) support Google, Apple, LinkedIn and
+email with a password (D42, amended 1 December 2026: LinkedIn replaces Facebook) through Supabase Auth. A method appears only when it is listed in the
 deployment's `VITE_AUTH_PROVIDERS` (Google is always shown). **Switch a method on only after its
 provider is configured in Supabase Auth and verified**, otherwise its button cannot complete.
 
@@ -13,13 +13,13 @@ the owner's authorisation (CLAUDE.md). Never paste secrets into the repository, 
 | Google | Built and in use | Done earlier (staging) | Working on staging (earlier evidence) |
 | Email and password | Built; tested with a mocked Supabase API | Not done | Not verified |
 | Apple | Built; tested with a mocked Supabase API | Not done | Not verified |
-| Facebook | Built; tested with a mocked Supabase API | Not done | Not verified |
+| LinkedIn | **Not built yet** (the code still offers Facebook; frontend change for Franco) | Not done | Not verified |
 
 ## Shared settings (Supabase dashboard → Authentication → URL configuration)
 
 - **Site URL:** the site's address (staging: the Render URL).
 - **Redirect URLs:** `https://<site>/auth/callback**` must be listed (already needed for Google).
-  Apple, Facebook and the email confirmation link all return there.
+  Apple, LinkedIn and the email confirmation link all return there.
 
 ## Email and password
 
@@ -53,19 +53,38 @@ Notes: Apple shares the person's name only on the first sign-in, and people may 
 Email*, so the account's email can be a private relay address. Such accounts are learners only;
 they cannot accept invitations (staff access needs a verified Google identity, D33).
 
-## Facebook
+## LinkedIn
 
-Needs a Meta for Developers account (owner).
+Needs a LinkedIn developer app (owner). LinkedIn asks for a LinkedIn Company Page to link the app to.
 
-1. Create an app (use case: authenticate and request data from users with Facebook Login).
-2. Facebook Login → Settings → **Valid OAuth Redirect URIs:**
-   `https://<project-ref>.supabase.co/auth/v1/callback`
-3. App settings → Basic: note the **App ID** and **App Secret**; add the **Privacy Policy URL** and
-   the data-deletion instructions URL. Meta requires both before the app can go live, so this waits
-   for the legal pages (tasks 5-1 to 5-5).
-4. Permissions: `email` and `public_profile`. Switch the app to **Live** mode.
-5. Supabase dashboard → Authentication → Providers → Facebook: enable; Client ID = App ID;
-   Secret = App Secret.
+1. LinkedIn Developers → create an app, linked to the AQS Company Page.
+2. Products: add **Sign In with LinkedIn using OpenID Connect**. Check that the scopes `openid`,
+   `profile` and `email` are listed on the Auth tab.
+3. Auth tab → **Authorized redirect URLs:** `https://<project-ref>.supabase.co/auth/v1/callback`.
+   Note the **Client ID** and **Client Secret**.
+4. Supabase dashboard → Authentication → Providers → **LinkedIn (OIDC)**: enable; enter the Client ID
+   and Client Secret. Do not use the old "LinkedIn" provider; it is deprecated.
+5. In the app, the provider name is `linkedin_oidc` (for example in `VITE_AUTH_PROVIDERS`, once the
+   frontend supports it).
+
+Notes: LinkedIn sends the person's name and their primary email address. People often use their work
+address on LinkedIn. That does **not** give them staff access: invitations and company-email joining
+need a verified Google identity (D33, D40).
+
+## Identity linking (decision needed before P7 on staging)
+
+Supabase Auth links a new sign-in to an existing account when both have the same verified email
+address. If a person who first signed in with Google later signs in with LinkedIn, Apple or email
+using the same address, their account gets a second identity. The D33 rule then refuses that account
+for invitations and company-email joining ("any identity from another provider blocks access", 0006
+and 0015). This is safe (it fails closed) but will confuse staff, especially with LinkedIn, where work
+addresses are common. Owen to choose one:
+
+- **Keep D33 as it is (recommended for the first release):** staff are told to sign in with Google
+  only; the sign-in and invitation screens explain this; the support runbook explains how to remove an
+  extra identity. No database change.
+- **Change D33** so a matching verified Google identity is enough even if other identities exist.
+  This weakens a security rule and needs a new migration, tests and Owen's SQL approval.
 
 ## Switching a method on
 
@@ -85,5 +104,5 @@ Needs a Meta for Developers account (owner).
 The local Supabase stack (`supabase/config.toml`) is unchanged: email sign-up is off and only Google
 is configured there. To try the other methods against a local stack, the developer would enable
 `[auth.email] enable_signup` (with `enable_confirmations = true`) and the `[auth.external.apple]` /
-`[auth.external.facebook]` sections with secrets from environment variables, never in the file.
+`[auth.external.linkedin_oidc]` sections with secrets from environment variables, never in the file.
 The automated tests use a mocked Supabase API instead (`e2e-live/live-auth-methods.spec.ts`).
