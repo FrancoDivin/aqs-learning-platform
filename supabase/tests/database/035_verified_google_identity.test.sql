@@ -225,7 +225,7 @@ select ok((select not prosecdef from pg_proc where oid = 'private.caller_verifie
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000e2","role":"authenticated"}', true);
 select throws_ok($$ select public.accept_invitation('token-v6-gmail-0123456789abcdefghijklmnop') $$, '42501',
-  'AQS: this invitation needs a verified Google account with the invited email',
+  'AQS: this invitation needs a verified account with the invited email',
   'Q1: a non-invitee holding an accepted invitation''s token receives only the identity refusal');
 reset role;
 

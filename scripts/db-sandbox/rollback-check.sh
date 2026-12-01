@@ -61,4 +61,5 @@ check 0025 "$R/0025_onboarding_activation.rollback.sql"       || status=1
 check 0026 "$R/0026_certificates.rollback.sql"               || status=1
 check 0027 "$R/0027_multi_document_upload.rollback.sql"       || status=1
 check 0028 "$R/0028_security_fixes.rollback.sql"              || status=1
+check 0029 "$R/0029_identity_linking_r1.rollback.sql"         || status=1
 exit $status
