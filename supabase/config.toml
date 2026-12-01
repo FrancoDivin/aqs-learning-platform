@@ -424,6 +424,14 @@ verify_jwt = false
 [functions.domain-verify]
 verify_jwt = false
 
+# 0024 email outbox (WS-EMAIL): prepared only, not deployed. email-send is server-to-server and checks its own
+# shared secret (x-email-secret); email-webhook is called by Resend and verifies the Svix signature.
+[functions.email-send]
+verify_jwt = false
+
+[functions.email-webhook]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

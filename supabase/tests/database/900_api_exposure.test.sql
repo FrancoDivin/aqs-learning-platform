@@ -272,6 +272,8 @@ select set_eq(
             ('public.approve_organization_request(uuid, text, text, text)'),  -- 0021 (WP3), Platform Admin only
             ('public.organization_profile(uuid)'),  -- 0021 (WP3), own Org Admins and Platform Admins
             ('public.set_organization_profile(uuid, text, text, text, text, text)'),  -- 0021 (WP3), Platform Admin only
+            ('public.queue_invitation_email(uuid)'),  -- 0024 (review finding 5), the invitation's creator only
+            ('public.invitation_email_status(uuid[])'),  -- 0024 (review finding 5), Org Admins and Platform Admins
             ('public.add_organization_domain(uuid, text)'),  -- 0022 (D40), Platform Admin only
             ('public.remove_organization_domain(uuid)'),  -- 0022 (D40), Platform Admin only
             ('public.disable_domain_admission(uuid)'),  -- 0022 (D40), Platform Admin only
@@ -390,6 +392,16 @@ select set_eq(
             ('public.claim_domain_membership()'),  -- 0022 (D40)
             ('public.org_learning_summary(uuid)'),  -- 0023 (P5, 7-1)
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1)
+            ('private.enqueue_email(text, text, jsonb, text, uuid)'),  -- 0024 (email outbox contract), no client role
+            ('public.email_claim_batch(integer)'),  -- 0024, service_role only (email-send)
+            ('public.email_mark_accepted(uuid, text)'),  -- 0024, service_role only (email-send)
+            ('public.email_mark_failed(uuid, text, boolean)'),  -- 0024, service_role only (email-send)
+            ('public.email_release(uuid[])'),  -- 0024, service_role only (email-send)
+            ('public.issue_invitation_token_for_email(uuid, bytea)'),  -- 0024, service_role only (email-send)
+            ('public.email_record_event(text, text, text, timestamp with time zone, jsonb)'),  -- 0024, service_role only (email-webhook)
+            ('public.email_reconcile_held_events(interval)'),  -- 0024 (review finding 1), service_role only (email-send)
+            ('public.queue_invitation_email(uuid)'),  -- 0024 (review finding 5), the inviter only
+            ('public.invitation_email_status(uuid[])'),  -- 0024 (review finding 5), Org Admins and Platform Admins
             ('authz.can_view_learner_record(uuid, uuid)'),
             ('public.set_quiz_settings(uuid, integer, integer, boolean, quiz_reveal_policy)'),
             ('public.add_quiz_question(uuid, text, quiz_question_type)'),
