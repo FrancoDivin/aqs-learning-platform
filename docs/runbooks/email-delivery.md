@@ -158,3 +158,40 @@ To retry a failed email after fixing the cause: `update private.email_outbox set
 - Outbox rows hold recipient addresses and display names. Retention is not decided (R4/L6); decide before real personal data.
 - If the stale-claim safety net re-sends an email after a crash, Resend's idempotency key (`aqs-email/<id>`,
   kept 24 hours) prevents a duplicate for fixed-content emails; invitation emails rotate the token instead.
+
+## Changes of 25 November 2026 (not yet on any hosted project)
+- **Certificate emails carry the PDF (A11).** `record_certificate_result` stores a reference
+  `{bucket: "certificates", path: "<org id>/<certificate id>.pdf", filename: "AQS-certificate-<code>.pdf"}` in the
+  outbox row (never the file). `email-send` reads that one file with the service key and attaches it (Resend
+  `attachments`, base64). Both the database (`email_check_data`) and `email-send` refuse any other bucket, any other
+  path shape, another organisation's file, a non-PDF or a file over 5 MB. If the file cannot be read yet, the email
+  waits and is retried; it is never sent without the attachment. Deploy order: 0024 and 0026 (both changed), then
+  `email-send`.
+- **Decline emails carry the reason written for the applicant (A4).** The Platform Admin writes it in a separate,
+  required field; the internal note is never emailed.
+- **Request-received emails repeat no typed text (security review M1).** The subject and body carry only the
+  AQS reference, so the public form cannot be used to send AQS-branded email with someone else's words.
+- **Subjects are one clean line (I8).** Control characters and line breaks are removed.
+
+### Exact Resend set-up checklist (owner; nothing here was done by Claude)
+1. Resend account owned by AQS (free tier is enough for staging; a paid plan is a purchase decision).
+2. Domains → Add domain → a sending subdomain you control, e.g. `mail.<aqs-domain>`; region nearest your users.
+3. At your DNS host, add **exactly the records Resend shows** for that domain (Resend generates the values; do not
+   copy them from anywhere else). Checked against Resend's documentation on 25 November 2026:
+   - older domains: an **MX** and a **TXT** record (`v=spf1 include:amazonses.com ~all`) at `send.<sending subdomain>`
+     for SPF, and a **TXT** record at `resend._domainkey.<sending subdomain>` for DKIM;
+   - **domains created after August 2026 may be shown CNAME records instead.** A CNAME cannot share its name with
+     any other record, so the `send` name must be free;
+   - recommended: DMARC, a TXT record at `_dmarc.<aqs-domain>` with `v=DMARC1; p=none;` to start.
+   - If your DNS host is Cloudflare, set these records to **DNS only** (not proxied).
+   Check: the domain shows **Verified** in Resend (often within 15 minutes, sometimes a few hours).
+4. API Keys → Create → **Sending access**, restricted to that domain → store it only in the secret step below.
+5. Webhooks → Add endpoint → URL `https://<staging-ref>.supabase.co/functions/v1/email-webhook`, events
+   `email.delivered`, `email.bounced`, `email.complained`, `email.delivery_delayed` → copy the signing secret.
+6. Supabase → Edge Functions → Secrets (or `supabase secrets set --env-file …` from a file outside the repository):
+   `RESEND_API_KEY`, `EMAIL_FROM` (an address on the verified subdomain), `EMAIL_REPLY_TO` (monitored inbox),
+   `RESEND_WEBHOOK_SECRET`, `EMAIL_SEND_SECRET` (≥ 32 random characters; also stored in Vault for the schedule),
+   `CERT_GENERATE_SECRET` (≥ 32; Vault too), `SITE_URL`.
+7. Never paste any of these into chat, a ticket or the repository.
+
+Resend's DNS record names and values can change; the values Resend shows on its Domains page are the authority.

@@ -17,6 +17,15 @@ export type OutgoingEmail = {
   replyTo?: string
   /** Prevents the provider sending the same request twice (Resend: unique per request, kept 24 hours). */
   idempotencyKey?: string
+  /** Files attached to the email (A11: the certificate PDF). */
+  attachments?: Array<{ filename: string; content: Uint8Array }>
+}
+
+/** Base64 of a byte array, in chunks (Deno and Node). */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
 }
 
 export type SendResult =
@@ -68,6 +77,9 @@ export function resendProvider(apiKey: string, fetchImpl: FetchLike = fetch as u
         html: message.html,
       }
       if (message.replyTo) payload.reply_to = message.replyTo
+      if (message.attachments?.length) {
+        payload.attachments = message.attachments.map((a) => ({ filename: a.filename, content: bytesToBase64(a.content) }))
+      }
       let response
       try {
         const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(TIMEOUT_MS) : undefined

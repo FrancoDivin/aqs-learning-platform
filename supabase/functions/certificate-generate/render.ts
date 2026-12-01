@@ -197,12 +197,66 @@ export const SAMPLE_DATA: CertificateData = {
   certificateCode: 'SAMP-LE23-CERT-ABCD',
 }
 
+/** Largest template file accepted (the certificate-templates bucket's own limit). */
+export const MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
+/** Largest image, in pixels per side, that the renderer decodes (security review 25 Nov, M2). */
+export const MAX_IMAGE_SIDE = 6000
+
+/** PNG: width and height from the IHDR chunk, or null when the bytes are not a PNG. */
+export function pngSize(b: Uint8Array): { width: number; height: number } | null {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  if (b.length < 24 || sig.some((v, i) => b[i] !== v)) return null
+  if (String.fromCharCode(b[12], b[13], b[14], b[15]) !== 'IHDR') return null
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  return { width: dv.getUint32(16), height: dv.getUint32(20) }
+}
+
+/** JPEG: width and height from the first start-of-frame marker, or null when not a readable JPEG. */
+export function jpegSize(b: Uint8Array): { width: number; height: number } | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null
+  let i = 2
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null
+    const marker = b[i + 1]
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue }
+    const len = (b[i + 2] << 8) | b[i + 3]
+    if (len < 2) return null
+    // SOF0–SOF15, except DHT (C4), JPG (C8) and DAC (CC)
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] }
+    }
+    i += 2 + len
+  }
+  return null
+}
+
+/**
+ * Security review 25 Nov (M2): check a template's bytes before anything decodes them. The type stored for
+ * a template is the uploader's own claim, so the bytes must match it, and images may not be so large that
+ * decoding them exhausts the function's memory. A failure here is a normal, recorded failure.
+ */
+export function checkTemplateBytes(kind: TemplateKind, bytes: Uint8Array): void {
+  if (bytes.length === 0) throw new FunctionError('invalid', 'the template file is empty')
+  if (bytes.length > MAX_TEMPLATE_BYTES) throw new FunctionError('invalid', 'the template file is larger than 10 MB')
+  if (kind === 'pdf') {
+    const head = String.fromCharCode(...bytes.subarray(0, 5))
+    if (head !== '%PDF-') throw new FunctionError('invalid', 'the template is not a PDF file')
+    return
+  }
+  const size = kind === 'png' ? pngSize(bytes) : jpegSize(bytes)
+  if (!size) throw new FunctionError('invalid', `the template is not a ${kind === 'png' ? 'PNG' : 'JPEG'} image`)
+  if (size.width < 1 || size.height < 1 || size.width > MAX_IMAGE_SIDE || size.height > MAX_IMAGE_SIDE) {
+    throw new FunctionError('invalid', `the template image is too large (at most ${MAX_IMAGE_SIDE} × ${MAX_IMAGE_SIDE} pixels)`)
+  }
+}
+
 export async function renderCertificate(
   lib: PdfLib,
   template: TemplateInput,
   data: CertificateData,
 ): Promise<{ pdf: Uint8Array; width: number; height: number; fields: DrawnField[] }> {
   const placements = validatePlacements(template.placements)
+  checkTemplateBytes(template.kind, template.bytes)
   const doc = await lib.PDFDocument.create()
   let page: PdfPage
   if (template.kind === 'pdf') {
@@ -213,9 +267,18 @@ export async function renderCertificate(
       const message = error instanceof Error && /encrypt/i.test(error.message) ? 'the template PDF is encrypted' : 'the template PDF could not be read'
       throw new FunctionError('invalid', message)
     }
-    if (source.getPageCount() < 1) throw new FunctionError('invalid', 'the template PDF has no pages')
-    const [first] = await doc.copyPages(source, [0])
-    page = doc.addPage(first)
+    // pdf-lib parses broken files leniently and only fails when the pages are read (25 Nov: a file that
+    // starts with "%PDF-" but has no page tree threw a raw TypeError here), so reading is guarded too.
+    let pageCount: number
+    let first: unknown
+    try {
+      pageCount = source.getPageCount()
+      ;[first] = pageCount >= 1 ? await doc.copyPages(source, [0]) : []
+    } catch {
+      throw new FunctionError('invalid', 'the template PDF could not be read')
+    }
+    if (pageCount < 1) throw new FunctionError('invalid', 'the template PDF has no pages')
+    page = doc.addPage(first as never)
   } else {
     if (!(template.pageWidth >= 144 && template.pageWidth <= 2384 && template.pageHeight >= 144 && template.pageHeight <= 2384)) {
       throw new FunctionError('invalid', 'the template page size is not valid')

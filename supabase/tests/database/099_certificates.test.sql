@@ -60,7 +60,7 @@ create function pg_temp.placements(p_size int) returns jsonb language sql securi
 $$;
 grant execute on function pg_temp.placements(int) to authenticated;
 
-select plan(75);
+select plan(81);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   (pg_temp.u('c90'), 'ct-pa@example.test',   '{"full_name": "ZZ Pat Platform"}'),
@@ -317,9 +317,23 @@ select results_eq($$ select kind, recipient::text, dedupe_key, org_id, data ->> 
                        from private.email_outbox $$,
   $$ select 'certificate_issued', 'ct-l1@example.test', pg_temp.s('c1'), pg_temp.id('org_a'), code, 'ZZ Certificate Course',
             'ZZ Lea One', '/certificates/' || pg_temp.s('c1'), 'ZZ Cert Org A', true,
-            array['certificate_path', 'course_title', 'issued_on', 'learner_name', 'organization_name', 'verification_code']
+            array['attachment', 'certificate_path', 'course_title', 'issued_on', 'learner_name', 'organization_name', 'verification_code']
        from public.certificates where id = pg_temp.id('c1') $$,
-  'exactly one certificate_issued email, dedupe key = certificate id, display fields only');
+  -- CHANGED ASSERTION (A11 attachment, 25 Nov): the key list gained 'attachment' (a reference, not the file).
+  'exactly one certificate_issued email, dedupe key = certificate id, display fields plus the attachment reference');
+select results_eq($$ select data -> 'attachment' ->> 'bucket', data -> 'attachment' ->> 'path', data -> 'attachment' ->> 'filename' from private.email_outbox $$,
+  $$ select 'certificates', org_id::text || '/' || id::text || '.pdf', 'AQS-certificate-' || code || '.pdf' from public.certificates where id = pg_temp.id('c1') $$,
+  'A11: the email refers to the organisation''s own certificate file in the private bucket, to be attached when sent');
+select throws_ok($$ select private.enqueue_email('certificate_issued', 'zz@example.test',
+    jsonb_build_object('learner_name', 'ZZ', 'course_title', 'ZZ', 'certificate_path', '/certificates/x',
+                       'attachment', jsonb_build_object('bucket', 'course-files', 'path', gen_random_uuid()::text || '/' || gen_random_uuid()::text || '.pdf', 'filename', 'a.pdf')),
+    'zz-attach-1', null) $$, '22023', 'AQS: the attachment must be a certificate file in the private certificates bucket',
+  'A11: an attachment from any other bucket is refused by the outbox');
+select throws_ok($$ select private.enqueue_email('certificate_issued', 'zz@example.test',
+    jsonb_build_object('learner_name', 'ZZ', 'course_title', 'ZZ', 'certificate_path', '/certificates/x',
+                       'attachment', jsonb_build_object('bucket', 'certificates', 'path', '../secrets.pdf', 'filename', 'a.pdf')),
+    'zz-attach-2', null) $$, '22023', 'AQS: the attachment must be a certificate file in the private certificates bucket',
+  'A11: and so is any path that is not "<org id>/<certificate id>.pdf"');
 select set_config('t.c2', pg_temp.cert_of(pg_temp.u('c94'))::text, true);
 set local role service_role;
 select is(public.record_certificate_result(pg_temp.id('c2'), false, 'ZZ template could not be read'), 'failed', 'a failure is recorded');
@@ -339,6 +353,20 @@ update public.certificates set next_attempt_at = now() - interval '1 minute', at
 set local role service_role;
 select is((select count(*)::int from public.claim_certificates(10)), 0, 'after 5 attempts a certificate is no longer retried');
 reset role;
+-- Security review 25 Nov (M2): a run that never reports back cannot hold the queue forever.
+select ok((select bool_and(next_attempt_at > now() + interval '5 minutes') from public.certificates
+            where status = 'pending' and locked_until > now()),
+  'M2: a claimed certificate moves back in the queue, so a crashed run is not first in line again');
+update public.certificates set locked_until = now() - interval '1 minute', next_attempt_at = now() - interval '1 minute', attempts = 5
+ where status = 'pending' and id <> pg_temp.id('c1');
+select set_config('t.stuck', (select id::text from public.certificates where status = 'pending' and attempts = 5 limit 1), true);
+set local role service_role;
+select is((select count(*)::int from public.claim_certificates(10) where certificate_id = pg_temp.id('stuck')), 0,
+  'M2: a pending certificate claimed 5 times without a result is not claimed again');
+reset role;
+select ok((select status = 'failed' and last_error like 'stopped after 5 attempts%' and locked_until is null
+             from public.certificates where id = pg_temp.id('stuck')),
+  'M2: it is marked failed with a reason the organisation''s admins can see');
 
 -- 57-66. Files ------------------------------------------------------------------------------------------
 set local role authenticated;

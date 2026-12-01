@@ -43,6 +43,13 @@ serve(async (req, body) => {
     provider: resendProvider(apiKey),
     newToken: newInvitationToken,
     hashToken: tokenHashLiteral,
+    // A11: the certificate PDF, read with the service key from the private bucket (send.ts checks which
+    // file may be read before this is called).
+    downloadAttachment: async (bucket, path) => {
+      const { data, error } = await db.storage.from(bucket).download(path)
+      if (error || !data) throw new Error('attachment not readable')
+      return new Uint8Array(await data.arrayBuffer())
+    },
     limit: batchSize(body.limit),
     log: (message) => console.log(message),
   })

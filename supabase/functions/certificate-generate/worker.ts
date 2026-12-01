@@ -5,8 +5,8 @@ import type { CertificateData, TemplateInput, TemplateKind } from './render.ts'
  * certificate-generate batch logic (0026, A11), free of Deno and Supabase imports so the Node unit
  * tests (worker.test.mjs) run it with fakes. index.ts supplies the real database, Storage and renderer.
  *
- * One run: claim up to `limit` certificates (public.claim_certificates leases each for 10 minutes and
- * counts the attempt), then for each: download its template snapshot, render, upload the PDF to the
+ * One run: up to `limit` times, claim one certificate (public.claim_certificates leases it for 10 minutes,
+ * counts the attempt and moves it back in the queue), then: download its template snapshot, render, upload the PDF to the
  * private certificates bucket, and record success (the database then queues the certificate_issued
  * email, dedupe key = certificate id). Any failure is recorded with a short reason and retried later
  * with back-off by the database; one certificate's failure never stops the others.
@@ -69,9 +69,14 @@ export function failureReason(error: unknown): string {
 }
 
 export async function runBatch(limit: number, deps: WorkerDeps) {
-  const claimed = await deps.claim(limit)
-  const counts = { claimed: claimed.length, generated: 0, failed: 0 }
-  for (const c of claimed) {
+  const counts = { claimed: 0, generated: 0, failed: 0 }
+  // Security review 25 Nov (M2): claim ONE certificate at a time. If a template makes the run crash
+  // (memory or CPU limit), only that certificate's lease is lost; nothing else was claimed with it, and
+  // the database moves it back in the queue and gives up on it after 5 attempts.
+  for (let i = 0; i < limit; i++) {
+    const [c] = await deps.claim(1)
+    if (!c) break
+    counts.claimed++
     try {
       let bytes: Uint8Array
       try {

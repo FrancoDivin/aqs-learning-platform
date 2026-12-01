@@ -268,7 +268,7 @@ select set_eq(
             ('public.organization_requests(text)'),  -- 0021 (WP3), Platform Admin only
             ('public.organization_request_detail(uuid)'),  -- 0021 (WP3), Platform Admin only
             ('public.start_organization_request_review(uuid)'),  -- 0021 (WP3), Platform Admin only
-            ('public.decline_organization_request(uuid, text)'),  -- 0021 (WP3), Platform Admin only
+            ('public.decline_organization_request(uuid, text, text)'),  -- 0021 (WP3), replaced by 0025 (A4), Platform Admin only
             ('public.approve_organization_request(uuid, text, text, text)'),  -- 0021 (WP3), Platform Admin only
             ('public.organization_profile(uuid)'),  -- 0021 (WP3), own Org Admins and Platform Admins
             ('public.set_organization_profile(uuid, text, text, text, text, text)'),  -- 0021 (WP3), Platform Admin only
@@ -395,7 +395,7 @@ select set_eq(
             ('public.organization_requests(text)'),  -- 0021 (WP3)
             ('public.organization_request_detail(uuid)'),  -- 0021 (WP3)
             ('public.start_organization_request_review(uuid)'),  -- 0021 (WP3)
-            ('public.decline_organization_request(uuid, text)'),  -- 0021 (WP3)
+            ('public.decline_organization_request(uuid, text, text)'),  -- 0021 (WP3), replaced by 0025 (A4)
             ('public.approve_organization_request(uuid, text, text, text)'),  -- 0021 (WP3)
             ('public.organization_profile(uuid)'),  -- 0021 (WP3)
             ('public.set_organization_profile(uuid, text, text, text, text, text)'),  -- 0021 (WP3)

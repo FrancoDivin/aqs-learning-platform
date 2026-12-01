@@ -53,7 +53,7 @@ create function pg_temp.p12_accept(p_org uuid, p_admin uuid) returns void langua
 $p12$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
-select plan(46);
+select plan(49);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   (pg_temp.u('f00'), 'zz.rf.pa@example.test',    '{"full_name": "ZZ Pam Platform"}'),
@@ -216,6 +216,32 @@ select ok(public.queue_invitation_email(pg_temp.id('ainv')) is not null, 'a Plat
 reset role;
 select is(split_part(pg_temp.outbox_for('org_admin_invitation:' || pg_temp.id('ainv')), '|', 1), 'org_admin_invitation',
   '... with the Organization Admin invitation template');
+
+-- Security review 25 Nov (L3): the inviter must still be active, and still an Org Admin, when the email is queued.
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u('f01'));
+select set_config('t.linv', public.create_invitation(pg_temp.id('org'), 'zz.rf.later@example.test', 'learner',
+  sha256(convert_to('rf-token-dddddddddddddddddddddddddddddddddddddddd', 'UTF8')))::text, true);
+reset role;
+update public.profiles set status = 'deactivated', deactivated_at = now() where id = pg_temp.u('f01');
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u('f01'));
+select throws_ok($$ select public.queue_invitation_email(pg_temp.id('linv')) $$, '42501', 'AQS: account is not active',
+  'L3: a deactivated inviter cannot queue the email for an invitation they created earlier');
+reset role;
+update public.profiles set status = 'active', deactivated_at = null where id = pg_temp.u('f01');
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u('f00'));
+select public.grant_org_role(pg_temp.id('org'), pg_temp.u('f01'), 'learner');
+select public.revoke_org_role(pg_temp.id('org'), pg_temp.u('f01'), 'org_admin');
+select pg_temp.act_as(pg_temp.u('f01'));
+select throws_ok($$ select public.queue_invitation_email(pg_temp.id('linv')) $$, '42501', 'AQS: not permitted',
+  'L3: an inviter who is no longer an Org Admin cannot queue it either');
+select pg_temp.act_as(pg_temp.u('f00'));
+select public.grant_org_role(pg_temp.id('org'), pg_temp.u('f01'), 'org_admin');
+reset role;
+select is((select count(*)::int from private.email_outbox where dedupe_key = 'invitation:' || pg_temp.id('linv')::text), 0,
+  'L3: and nothing was queued');
 
 -- Revoked, and suspended organisation.
 set local role authenticated;

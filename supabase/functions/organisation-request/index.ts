@@ -1,6 +1,6 @@
 import { corsHeaders, FunctionError } from '../_shared/core.ts'
 import { adminClient, callerClient } from '../_shared/http.ts'
-import { callerAddress, documentUrl, DOCUMENTS_BUCKET, handle, readSubmission } from './request.ts'
+import { callerAddress, documentUrl, rateLimitKey, DOCUMENTS_BUCKET, handle, readSubmission } from './request.ts'
 
 /*
  * organisation-request (WP3 task 3-2; extended 23 November 2026 by WS-ONBOARD for migration 0025):
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     let client: ReturnType<typeof adminClient> | undefined
     const db = () => (client ??= adminClient())
     return json(200, await handle(body, {
-      address: callerAddress(req.headers),
+      address: rateLimitKey(callerAddress(req.headers)),
       salt: Deno.env.get('AQS_REQUEST_HASH_SALT') ?? '',
       now: Date.now(),
       submit: async (payload, ipHash) => {

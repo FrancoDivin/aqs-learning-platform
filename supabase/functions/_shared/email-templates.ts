@@ -53,6 +53,8 @@ export type RenderContext = {
   /** Invitation kinds only: the acceptance link (token in the fragment) and the invitation's details. */
   link?: string
   invitation?: { organizationName: string; role: InviteRole; expiresAt: string }
+  /** certificate_issued: the file name of the certificate PDF attached to the email (A11). */
+  attachmentName?: string
 }
 
 /** A template could not be rendered (unknown kind, missing data). Permanent: retrying will not help. */
@@ -264,13 +266,17 @@ export function emailContent(kind: string, data: unknown, ctx: RenderContext): E
   const site = ctx.siteUrl
   switch (kind) {
     case 'org_request_received':
+      // Security review 25 Nov (M1): this email goes to an address typed into the public form by someone
+      // who has not signed in, so it repeats none of the text they typed (organization or contact name):
+      // the form cannot be used to send AQS-branded email carrying someone else's words. It carries only
+      // the reference AQS generated.
       return {
-        subject: `We've received your request for ${f.organization_name}`,
+        subject: `We've received your workspace request (${f.reference})`,
         preheader: `Your reference is ${f.reference}.`,
         heading: "Thank you, we've received your request",
         blocks: [
-          { p: hello(f.contact_name) },
-          { p: [`Thank you for asking to bring ${PLATFORM_NAME} to `, { strong: f.organization_name }, '. Your reference is ', { strong: f.reference }, '.'] },
+          { p: hello(undefined) },
+          { p: [`Thank you for asking to bring ${PLATFORM_NAME} to your organization. Your reference is `, { strong: f.reference }, '.'] },
           { p: ['Our team will review your request and email you at this address with the next steps.'] },
         ],
         cta: { label: `Visit ${PLATFORM_NAME}`, url: joinUrl(site, '/') },
@@ -352,6 +358,7 @@ export function emailContent(kind: string, data: unknown, ctx: RenderContext): E
           { p: ["You've completed ", ...course, ' and earned a certificate.'] },
           ...(f.issued_on ? [{ p: [`Issued on ${displayDate(`${f.issued_on}T00:00:00Z`)}.`] }] : []),
           ...(f.verification_code ? [{ p: ['Verification code: ', { strong: f.verification_code }] }] : []),
+          ...(ctx.attachmentName ? [{ p: ['Your certificate is attached to this email as a PDF (', { strong: ctx.attachmentName }, ').'] }] : []),
         ],
         cta: { label: 'View your certificate', url: joinUrl(site, f.certificate_path) },
       }
@@ -361,5 +368,14 @@ export function emailContent(kind: string, data: unknown, ctx: RenderContext): E
 
 /** Subject, plain text and HTML for one outbox email. Throws TemplateError when it cannot be rendered. */
 export function renderEmail(kind: string, data: unknown, ctx: RenderContext): RenderedEmail {
-  return renderLayout(emailContent(kind, data, ctx))
+  const content = emailContent(kind, data, ctx)
+  // Security review 25 Nov (I8): no control character or line break reaches a subject line.
+  return renderLayout({ ...content, subject: cleanSubject(content.subject) })
+}
+
+/** One line, no control characters, collapsed spaces, at most 200 characters. */
+export function cleanSubject(subject: string): string {
+  // deno-lint-ignore no-control-regex
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point
+  return subject.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)
 }

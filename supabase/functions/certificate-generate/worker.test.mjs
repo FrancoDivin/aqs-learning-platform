@@ -8,8 +8,10 @@ const claimed = (id) => ({ certificate_id: id, code: 'K7QM-3XPA-9RTD-W2HF', temp
 test('a batch renders, uploads and records each certificate; a failure is recorded and the rest continue', async () => {
   const records = []
   const uploads = []
+  const queue = [claimed('a'), claimed('b'), claimed('c')]
   const result = await runBatch(10, {
-    claim: async (n) => { assert.equal(n, 10); return [claimed('a'), claimed('b'), claimed('c')] },
+    // CHANGED ASSERTION (security review M2, 25 Nov): the worker now claims one certificate at a time (was: claim(10) once).
+    claim: async (n) => { assert.equal(n, 1); return queue.length ? [queue.shift()] : [] },
     download: async (path) => { if (path === 'org/b.png') throw new Error('Object not found'); return new Uint8Array([1]) },
     render: async (t, d) => { assert.equal(t.pageWidth, 842); assert.equal(d.certificateCode, 'K7QM-3XPA-9RTD-W2HF'); return new Uint8Array([37, 80, 68, 70]) },
     upload: async (path) => { if (path === 'org/c.pdf') throw new Error('bucket full'); uploads.push(path) },
@@ -18,6 +20,19 @@ test('a batch renders, uploads and records each certificate; a failure is record
   assert.deepEqual(result, { claimed: 3, generated: 1, failed: 2 })
   assert.deepEqual(uploads, ['org/a.pdf'])
   assert.deepEqual(records, [['a', true, null], ['b', false, 'template download failed: Object not found'], ['c', false, 'upload failed: bucket full']])
+})
+
+test('M2: a batch stops at its limit and claims nothing more', async () => {
+  let claims = 0
+  const result = await runBatch(2, {
+    claim: async (n) => { assert.equal(n, 1); claims++; return [claimed(`x${claims}`)] },
+    download: async () => new Uint8Array([1]),
+    render: async () => new Uint8Array([37, 80, 68, 70]),
+    upload: async () => {},
+    record: async () => 'emailed',
+  })
+  assert.equal(claims, 2)
+  assert.deepEqual(result, { claimed: 2, generated: 2, failed: 0 })
 })
 
 test('nothing claimed: nothing done', async () => {

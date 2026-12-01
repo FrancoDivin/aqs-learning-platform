@@ -74,7 +74,9 @@ test('success: the email is sent through Resend and recorded as accepted with th
   assert.equal(fetch.requests[0].init.headers.Authorization, 'Bearer re_test_key')
   assert.equal(fetch.requests[0].init.headers['Idempotency-Key'], `aqs-email/${row().id}`)
   assert.deepEqual(fetch.requests[0].body.to, ['zz.applicant@example.test'])
-  assert.match(fetch.requests[0].body.subject, /ZZ School/)
+  // CHANGED ASSERTION (security review M1, 25 Nov): the subject carries the reference, not the typed organisation name.
+  assert.match(fetch.requests[0].body.subject, /REQ-ABC123/)
+  assert.doesNotMatch(fetch.requests[0].body.subject, /ZZ School/)
   assert.ok(fetch.requests[0].body.text.includes('REQ-ABC123') && fetch.requests[0].body.html.includes('REQ-ABC123'))
   assert.deepEqual(db.calls.at(-1), { fn: 'email_mark_accepted', args: { p_id: row().id, p_provider_message_id: 'prov-1' } })
 })
@@ -237,6 +239,18 @@ test('every interpolated value is escaped', () => {
   assert.ok(m.text.includes(evil), 'plain text keeps the original characters')
 })
 
+// A4 (25 Nov): the decline email carries the reason written for the applicant, escaped; without one it says nothing.
+test('the decline email includes the reason for the applicant, escaped, and only when one was given', () => {
+  const withReason = renderEmail('org_request_declined', { ...SAMPLE.org_request_declined, reason: 'ZZ We could not confirm <b>registration</b>.' }, CTX)
+  assert.ok(withReason.text.includes('ZZ We could not confirm <b>registration</b>.'))
+  assert.ok(withReason.html.includes('ZZ We could not confirm &lt;b&gt;registration&lt;/b&gt;.'))
+  assert.ok(!withReason.html.includes('<b>registration'))
+  const { reason: _omit, ...noReasonFields } = SAMPLE.org_request_declined
+  const without = renderEmail('org_request_declined', noReasonFields, CTX)
+  assert.ok(!without.text.includes('ZZ Out of scope'))
+  assert.ok(without.text.includes('REQ-ABC123'))
+})
+
 test('templates refuse what they cannot render', () => {
   assert.throws(() => renderEmail('newsletter', {}, CTX), TemplateError)
   assert.throws(() => renderEmail('invitation', SAMPLE.invitation, { siteUrl: SITE }), /not issued/)
@@ -275,4 +289,79 @@ test('a refusal recording acceptance is not retried and is reported', async () =
   const report = await s.runSend(deps(db, fakeFetch([{ status: 200, body: { id: 'prov-1' } }])))
   assert.equal(report.unrecorded, 1)
   assert.equal(db.names().filter((f) => f === 'email_mark_accepted').length, 1)
+})
+
+// ---- A11 (25 Nov): the certificate PDF is attached -----------------------------------------------------
+const ORG = '00000000-0000-4000-8000-0000000000aa'
+const CERT = '00000000-0000-4000-8000-0000000000cc'
+const certRow = (attachment) => row({
+  kind: 'certificate_issued',
+  org_id: ORG,
+  data: { ...SAMPLE.certificate_issued, attachment },
+})
+const PDF = new TextEncoder().encode('%PDF-1.7 ZZ certificate')
+const goodRef = { bucket: 'certificates', path: `${ORG}/${CERT}.pdf`, filename: 'AQS-certificate-K7QM-3XPA-9RTD-W2HF.pdf' }
+
+test('A11: a certificate email carries its PDF as an attachment, base64, and says so', async () => {
+  const db = fakeDb([certRow(goodRef)])
+  const fetch = fakeFetch([{ status: 200, body: { id: 'prov-cert' } }])
+  const reads = []
+  const report = await s.runSend(deps(db, fetch, { downloadAttachment: async (bucket, path) => { reads.push([bucket, path]); return PDF } }))
+  assert.equal(report.accepted, 1)
+  assert.deepEqual(reads, [['certificates', `${ORG}/${CERT}.pdf`]])
+  const sent = fetch.requests[0].body
+  assert.deepEqual(sent.attachments, [{ filename: goodRef.filename, content: Buffer.from(PDF).toString('base64') }])
+  assert.ok(sent.text.includes('Your certificate is attached to this email as a PDF (AQS-certificate-K7QM-3XPA-9RTD-W2HF.pdf).'))
+})
+
+test('A11: an attachment that cannot be read yet is retried, and the email is not sent without it', async () => {
+  const db = fakeDb([certRow(goodRef)])
+  const fetch = fakeFetch([{ status: 200, body: { id: 'x' } }])
+  const report = await s.runSend(deps(db, fetch, { downloadAttachment: async () => { throw new Error('Object not found') } }))
+  assert.equal(fetch.requests.length, 0)
+  assert.equal(report.retrying, 1)
+  assert.deepEqual(db.calls.find((c) => c.fn === 'email_mark_failed').args, { p_id: row().id, p_error: 'the attachment could not be read', p_permanent: false })
+})
+
+test('A11: only the organisation\'s own certificate file can be attached', async () => {
+  const bad = [
+    { ...goodRef, bucket: 'course-files' },
+    { ...goodRef, path: `00000000-0000-4000-8000-0000000000bb/${CERT}.pdf` },
+    { ...goodRef, path: `${ORG}/../x.pdf` },
+    { ...goodRef, filename: 'x.exe' },
+    { ...goodRef, filename: '../evil.pdf' },
+  ]
+  for (const ref of bad) {
+    const db = fakeDb([certRow(ref)])
+    const fetch = fakeFetch([{ status: 200, body: { id: 'x' } }])
+    let read = false
+    const report = await s.runSend(deps(db, fetch, { downloadAttachment: async () => { read = true; return PDF } }))
+    assert.equal(read, false, JSON.stringify(ref))
+    assert.equal(fetch.requests.length, 0)
+    assert.equal(report.failed, 1)
+  }
+  assert.throws(() => s.attachmentFor({ kind: 'org_request_received', org_id: ORG, data: { attachment: goodRef } }), /not allowed/)
+  assert.equal(s.attachmentFor({ kind: 'certificate_issued', org_id: ORG, data: {} }), null)
+})
+
+test('A11: a file that is not a PDF is never attached', async () => {
+  const db = fakeDb([certRow(goodRef)])
+  const fetch = fakeFetch([{ status: 200, body: { id: 'x' } }])
+  const report = await s.runSend(deps(db, fetch, { downloadAttachment: async () => new TextEncoder().encode('<html>') }))
+  assert.equal(fetch.requests.length, 0)
+  assert.equal(report.failed, 1)
+})
+
+// ---- Security review 25 Nov (M1, I8) ---------------------------------------------------------------------
+test('M1: the request-received email repeats none of the text typed into the public form', () => {
+  const evil = 'Visit https://phish.example.test now'
+  const m = renderEmail('org_request_received', { organization_name: evil, contact_name: evil, reference: 'REQ-ABC123' }, CTX)
+  assert.ok(!m.subject.includes('phish') && !m.text.includes('phish') && !m.html.includes('phish'))
+  assert.ok(m.subject.includes('REQ-ABC123') && m.text.includes('REQ-ABC123'))
+})
+
+test('I8: no line break or control character reaches a subject', () => {
+  const m = renderEmail('org_request_declined', { ...SAMPLE.org_request_declined, organization_name: 'ZZ\r\nBcc: x@example.test\u0007' }, CTX)
+  assert.ok(!/[\r\n\u0000-\u001f]/.test(m.subject))
+  assert.ok(m.subject.includes('ZZ Bcc: x@example.test'))
 })

@@ -46,3 +46,16 @@ the owner's explicit, named authorisation (CLAUDE.md). Staging first; synthetic 
 `supabase/rollbacks/0026_certificates.rollback.sql` (stop the schedule first). It deletes all template and
 certificate records; buckets, files, audit rows and queued emails stay. Sandbox-checked by
 `scripts/db-sandbox/rollback-check.sh`.
+
+## Changes of 25 November 2026 (not yet on any hosted project)
+- **The certificate email carries the PDF as an attachment** (A11), read by `email-send` from the private
+  `certificates` bucket; only that organisation's own file can be attached. See `email-delivery.md`.
+- **A template that crashes the generator cannot block the queue** (security review M2): the worker claims one
+  certificate at a time; each claim moves the certificate back in the queue; after 5 claims without a result it
+  becomes `failed` with "stopped after 5 attempts without a result", visible to the organisation's admins.
+- **Template bytes are checked before decoding:** the type must match the file's content (PDF, PNG or JPEG),
+  at most 10 MB, images at most 6,000 × 6,000 pixels; a broken PDF fails with "could not be read".
+- **Runtime evidence:** the renderer and `npm:pdf-lib@1.17.1` were run in Deno 2.5.6 locally (a one-page PDF with
+  all five fields). That is the Deno runtime, not Supabase's Edge runtime: pack 4 check 5 is the first run there.
+- Open policy items (owner decision register OD-12, OD-13): revocation and re-issue, backfill for earlier
+  completions, an AQS template for platform-owned courses, non-Latin names (standard PDF fonts only), retention.

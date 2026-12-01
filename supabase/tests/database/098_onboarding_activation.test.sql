@@ -75,7 +75,7 @@ create function pg_temp.count_of(p_sql text) returns int language plpgsql securi
 declare v int; begin execute p_sql into v; return v; end $$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
-select plan(108);
+select plan(120);
 
 -- Setup ------------------------------------------------------------------------------------------------
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -301,6 +301,43 @@ select is(pg_temp.outbox('org_request_declined', 'org_request_declined:' || pg_t
 select ok((select not (data ? 'reason' or data::text like '%No reply%') from private.email_outbox where kind = 'org_request_declined'),
   'the internal reason is not in the email');
 select is(pg_temp.org_by_slug('zz-act-decline'), null, 'and no organisation exists for it');
+
+-- 8b. A4: a decline with a reason for the applicant -------------------------------------------------------
+-- The internal note and the applicant's reason are separate fields; only the second is emailed.
+set local role service_role;
+select set_config('t.dec2', public.submit_organization_request_with_documents(pg_temp.req('ZZ Act Decline Two', '{"contact_email": "d2@zz-dec.example.test"}'), pg_temp.hash('ip-d2'), '[]') ->> 'request_id', true);
+reset role;
+set local role authenticated;
+select pg_temp.act_as(pg_temp.u('9e1'));
+select public.start_organization_request_review(pg_temp.id('dec2'));
+select throws_ok($$ select public.decline_organization_request(pg_temp.id('dec2'), 'ZZ internal', '   ') $$, '22023',
+  'AQS: write the reason for the applicant (up to 1,000 characters)', 'a blank reason for the applicant is refused');
+select throws_ok($$ select public.decline_organization_request(pg_temp.id('dec2'), 'ZZ internal', repeat('x', 1001)) $$, '22023',
+  'AQS: write the reason for the applicant (up to 1,000 characters)', 'a reason for the applicant over 1,000 characters is refused');
+select throws_ok($$ select public.decline_organization_request(pg_temp.id('dec2'), 'ZZ internal', 'ZZ bad' || chr(7)) $$, '22023',
+  'AQS: the reason for the applicant contains characters that cannot be sent', 'control characters in the reason are refused');
+select pg_temp.act_as(pg_temp.u('9e4'));
+select throws_ok($$ select public.decline_organization_request(pg_temp.id('dec2'), 'ZZ internal', 'ZZ reason') $$, '42501', 'AQS: not permitted',
+  'an Org Admin cannot decline a request');
+select pg_temp.act_as(pg_temp.u('9e1'));
+select lives_ok($$ select public.decline_organization_request(pg_temp.id('dec2'), 'ZZ Internal: the website did not match',
+  '  ZZ We could not confirm that the organisation is registered.  ') $$, 'a decline with a reason for the applicant');
+select is((select decision_note || '|' || applicant_reason from public.organization_request_detail(pg_temp.id('dec2'))),
+  'ZZ Internal: the website did not match|ZZ We could not confirm that the organisation is registered.',
+  'the Platform Admin sees both, stored separately and trimmed');
+reset role;
+select is(pg_temp.outbox('org_request_declined', 'org_request_declined:' || pg_temp.id('dec2')::text), 1, 'the decline is emailed once');
+select is((select data ->> 'reason' from private.email_outbox where dedupe_key = 'org_request_declined:' || pg_temp.id('dec2')::text),
+  'ZZ We could not confirm that the organisation is registered.', 'the email carries the reason for the applicant');
+select ok((select data::text not like '%website did not match%' from private.email_outbox where dedupe_key = 'org_request_declined:' || pg_temp.id('dec2')::text),
+  'and never the internal note');
+select is((select (detail ->> 'applicant_reason_sent') || '|' || (detail::text like '%confirm that%')::text from private.organization_audit
+            where action = 'organization_request.decline' and detail ->> 'request_id' = pg_temp.id('dec2')::text),
+  'true|false', 'the audit row records that a reason was sent, not its text');
+select is((select applicant_reason from public.organization_request_detail(pg_temp.id('dec')) ) , null,
+  'a decline made the 0021 way (no reason for the applicant) stores none');
+select throws_ok($$ update private.organization_requests set applicant_reason = 'ZZ x' where id = pg_temp.id('main') $$, '23514', null,
+  'only a declined request can hold a reason for the applicant');
 
 -- 9. Who may approve -----------------------------------------------------------------------------------------
 set local role authenticated;

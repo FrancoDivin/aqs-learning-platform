@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { inflateSync } from 'node:zlib'
 import * as PdfLib from 'pdf-lib'
-import { encodable, fitText, formatCompletionDate, renderCertificate, SAMPLE_DATA, validatePlacements } from './render.ts'
+import { checkTemplateBytes, encodable, fitText, formatCompletionDate, jpegSize, pngSize, renderCertificate, SAMPLE_DATA, validatePlacements } from './render.ts'
 
 const DEFAULTS = {
   participant_name: { x: 0.5, y: 0.45, size: 32, align: 'center', color: '#111827', max_width: 0.8, font: 'serif-bold' },
@@ -123,6 +123,30 @@ test('placements are validated like the database does', () => {
 })
 
 test('an unreadable template fails clearly', async () => {
-  await assert.rejects(renderCertificate(PdfLib, { kind: 'pdf', bytes: new Uint8Array([1, 2, 3]), pageWidth: 842, pageHeight: 595, placements: DEFAULTS, dateLocale: null }, DATA), /could not be read/)
+  // CHANGED ASSERTION (security review M2, 25 Nov): bytes that are not a PDF at all are now refused by the
+  // byte check before pdf-lib reads them ("not a PDF file"; was "could not be read"). A file that starts
+  // like a PDF but is broken still fails in pdf-lib with "could not be read".
+  await assert.rejects(renderCertificate(PdfLib, { kind: 'pdf', bytes: new Uint8Array([1, 2, 3]), pageWidth: 842, pageHeight: 595, placements: DEFAULTS, dateLocale: null }, DATA), /not a PDF file/)
+  await assert.rejects(renderCertificate(PdfLib, { kind: 'pdf', bytes: new TextEncoder().encode('%PDF-1.7 broken'), pageWidth: 842, pageHeight: 595, placements: DEFAULTS, dateLocale: null }, DATA), /could not be read/)
   await assert.rejects(renderCertificate(PdfLib, { kind: 'jpeg', bytes: new Uint8Array([1, 2, 3]), pageWidth: 842, pageHeight: 595, placements: DEFAULTS, dateLocale: null }, DATA), /JPEG/)
+})
+
+// Security review 25 Nov (M2): the template's bytes are checked before anything decodes them.
+test('M2: a template must match its declared type and stay within the size limits', async () => {
+  const png = await samplePng()
+  assert.deepEqual(pngSize(png), { width: 2, height: 2 })
+  assert.doesNotThrow(() => checkTemplateBytes('png', png))
+  assert.throws(() => checkTemplateBytes('jpeg', png), /not a JPEG/)
+  assert.throws(() => checkTemplateBytes('pdf', png), /not a PDF/)
+  const huge = new Uint8Array(png)
+  new DataView(huge.buffer).setUint32(16, 60000)
+  assert.throws(() => checkTemplateBytes('png', huge), /too large/)
+  await assert.rejects(renderCertificate(PdfLib, { kind: 'png', bytes: huge, pageWidth: 842, pageHeight: 595, placements: DEFAULTS, dateLocale: null }, DATA), /too large/)
+  // A minimal JPEG header: SOI, APP0 (16 bytes), SOF0 with height 300 and width 400.
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, 1, 44, 1, 144, 3, 1, 34, 0, 2, 17, 1, 3, 17, 1])
+  assert.deepEqual(jpegSize(jpeg), { width: 400, height: 300 })
+  const bigJpeg = new Uint8Array(jpeg); bigJpeg[25] = 0xff; bigJpeg[26] = 0xff
+  assert.throws(() => checkTemplateBytes('jpeg', bigJpeg), /too large/)
+  assert.throws(() => checkTemplateBytes('png', new Uint8Array(0)), /empty/)
+  assert.throws(() => checkTemplateBytes('pdf', new Uint8Array(10 * 1024 * 1024 + 1).fill(37)), /larger than 10 MB/)
 })

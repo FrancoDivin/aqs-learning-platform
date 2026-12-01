@@ -1,5 +1,5 @@
 import { FunctionError, invitationLink } from '../_shared/core.ts'
-import type { EmailProvider } from '../_shared/email-provider.ts'
+import type { EmailProvider, OutgoingEmail } from '../_shared/email-provider.ts'
 import { INVITATION_KINDS, isEmailKind, renderEmail, TemplateError, type InviteRole, type RenderContext } from '../_shared/email-templates.ts'
 
 /*
@@ -26,6 +26,8 @@ export type SendDeps = {
   provider: EmailProvider
   newToken: () => string
   hashToken: (token: string) => Promise<string>
+  /** A11: reads an attachment from private Storage with the service key (certificates bucket only). */
+  downloadAttachment?: (bucket: string, path: string) => Promise<Uint8Array>
   limit?: number
   log?: (message: string) => void
 }
@@ -74,6 +76,36 @@ export function idempotencyKey(row: Pick<OutboxRow, 'id' | 'kind' | 'attempts'>)
 function dbReason(error: { message?: string } | null | undefined): string {
   const text = /^AQS: (.+)$/s.exec((error?.message ?? '').trim())?.[1]
   return (text ?? 'the invitation link could not be issued').slice(0, 300)
+}
+
+/** Largest attachment sent (a certificate PDF is far smaller; the provider's own limit is higher). */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+
+export type AttachmentRef = { bucket: 'certificates'; path: string; filename: string }
+
+/**
+ * A11: the attachment an outbox row asks for, checked. Only certificate_issued emails may carry one, only
+ * from the private certificates bucket, and only that organisation's own certificate file
+ * ("<org id>/<certificate id>.pdf"). Anything else is refused, so an outbox row can never be used to mail
+ * an arbitrary stored file.
+ */
+export function attachmentFor(row: Pick<OutboxRow, 'kind' | 'data' | 'org_id'>): AttachmentRef | null {
+  const raw = (row.data as { attachment?: unknown } | null)?.attachment
+  if (raw === undefined || raw === null) return null
+  const a = raw as Record<string, unknown>
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+  if (
+    row.kind !== 'certificate_issued' ||
+    !row.org_id ||
+    a.bucket !== 'certificates' ||
+    typeof a.path !== 'string' ||
+    !new RegExp(`^${row.org_id}/${uuid}\\.pdf$`).test(a.path) ||
+    typeof a.filename !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.pdf$/.test(a.filename)
+  ) {
+    throw new TemplateError('the attachment is not allowed')
+  }
+  return { bucket: 'certificates', path: a.path, filename: a.filename }
 }
 
 export async function runSend(deps: SendDeps): Promise<SendReport> {
@@ -140,6 +172,39 @@ export async function runSend(deps: SendDeps): Promise<SendReport> {
       ctx.invitation = { organizationName: inv.organization_name, role: inv.role, expiresAt: inv.expires_at }
     }
 
+    // A11: the certificate PDF goes with the email. A file that cannot be read now is retried later
+    // (the email is not sent without it); a request for anything but the organisation's own certificate
+    // file is refused permanently.
+    let attachments: OutgoingEmail['attachments']
+    let ref: AttachmentRef | null
+    try {
+      ref = attachmentFor(row)
+    } catch (error) {
+      log(`email ${row.id}: attachment refused`)
+      await fail(row, error instanceof Error ? error.message : 'the attachment is not allowed', true)
+      continue
+    }
+    if (ref) {
+      if (!deps.downloadAttachment) {
+        await fail(row, 'attachments cannot be read in this run', false)
+        continue
+      }
+      let bytes: Uint8Array
+      try {
+        bytes = await deps.downloadAttachment(ref.bucket, ref.path)
+      } catch {
+        log(`email ${row.id}: attachment not readable yet`)
+        await fail(row, 'the attachment could not be read', false)
+        continue
+      }
+      if (bytes.length === 0 || bytes.length > MAX_ATTACHMENT_BYTES || String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') {
+        await fail(row, 'the attachment is not a usable PDF', true)
+        continue
+      }
+      attachments = [{ filename: ref.filename, content: bytes }]
+      ctx.attachmentName = ref.filename
+    }
+
     let message
     try {
       message = renderEmail(row.kind, row.data, ctx)
@@ -158,6 +223,7 @@ export async function runSend(deps: SendDeps): Promise<SendReport> {
       html: message.html,
       replyTo: config.replyTo || undefined,
       idempotencyKey: idempotencyKey(row),
+      attachments,
     })
 
     if (result.ok) {

@@ -237,6 +237,28 @@ export function callerAddress(headers: { get(name: string): string | null }): st
   return last || headers.get('x-real-ip')?.trim() || 'unknown'
 }
 
+/**
+ * Security review 25 Nov (M1): the key the rate limits count by. One IPv4 address is one key, but one IPv6
+ * user normally holds a whole /64 (2^64 addresses), so IPv6 addresses are counted by their /64 prefix.
+ * IPv4-mapped IPv6 addresses (::ffff:1.2.3.4) count as the IPv4 address. Anything unparseable is kept as is.
+ */
+export function rateLimitKey(address: string): string {
+  const a = address.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '')
+  if (!a.includes(':')) return a
+  const mapped = /^(?:0{0,4}:){0,5}(?:0{0,4}:)?ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a) ?? /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a)
+  if (mapped) return mapped[1]
+  const halves = a.split('::')
+  if (halves.length > 2) return a
+  const head = halves[0] ? halves[0].split(':') : []
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : []
+  if (tail.length && tail[tail.length - 1].includes('.')) return a // embedded IPv4 in another form: keep as is
+  const missing = 8 - head.length - tail.length
+  if ((halves.length === 1 && missing !== 0) || missing < 0) return a
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...tail]
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return a
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`
+}
+
 /** Salted SHA-256 of the address, as 64 lower-case hex characters. */
 export async function hashAddress(address: string, salt: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${address}`))

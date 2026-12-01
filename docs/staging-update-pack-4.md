@@ -1,6 +1,6 @@
 # Staging update pack 4 (A15, test-website update 4)
 
-**Status:** prepared 23 November 2026, not run. Every step is an owner operation and needs Owen's explicit go. Nothing in this pack has been applied, deployed or configured.
+**Status:** prepared 23 November 2026, updated 25 November 2026 (A4 decline reason, A11 PDF attachment, course-level documents, security review fixes), not run. Every step is an owner operation and needs Owen's explicit go. Nothing in this pack has been applied, deployed or configured.
 **Target:** `aqs-staging` (ref `txpaszokduxewyojrnmq`) only. Never `eeoofujuouquhnxkpffs`.
 **Prerequisite:** update 3 is complete and its checks have passed (migrations 0001–0023 on staging; `domain-verify` deployed).
 **What it carries:** the 23 November parallel session (D43): migrations 0024–0028, three new Edge Function groups, two redeployed functions, the matching frontend.
@@ -21,6 +21,14 @@
 
 **Order matters:** 0024 before 0025 and 0026 (both call `enqueue_email`). 0027 and 0028 are independent.
 **Request form compatibility (review finding 3, 23 November 2026):** 0025 and the new `organisation-request` still accept the earlier form (no `form_version`, 0021's rules, no documents), so a page loaded before the update keeps working at every point of the rollout: after step 2 with the old function, and after step 7 with the old frontend. The one unsafe order is the **frontend before the function**: the new form (with documents) needs the new function. So step 9 always comes after step 7, and step 7 after step 2; nothing has to happen "straight away". Undo in the reverse order (frontend, then function, then 0025).
+
+**Changes of 25 November 2026 carried by the same migrations and functions (all still unapplied, edited in place):**
+- 0024: certificate emails may carry one attachment reference (checked); `queue_invitation_email` re-checks that the inviter is active and still allowed (review L3).
+- 0025: `decline_organization_request(uuid, text, text)` replaces the two-argument version (the old two-argument call still works through the default and sends no reason); new column `applicant_reason`; `organization_request_detail` returns it (A4).
+- 0026: `claim_certificates` caps attempts for every status, moves a claimed row back in the queue and gives up after 5 claims without a result; the certificate email refers to its PDF for attachment (review M2, A11).
+- 0027: course-level documents (A10), see `docs/progress/session-2026-11-25/WS-COURSE-DOCS.md`.
+- `email-send` attaches certificate PDFs; `certificate-generate` claims one certificate at a time and checks template bytes; `organisation-request` rate-limits IPv6 callers by /64 and its "received" email repeats no typed text; `media-url` serves course documents.
+- Order unchanged. One addition: the **new frontend's decline form needs 0025** (it sends the applicant reason), which step 9 after step 2 already guarantees.
 
 ## 2. Steps
 
@@ -77,12 +85,14 @@ Promote the reviewed `integration` head to `feature/first-release` (Render deplo
 | 2 | Platform Admin approves it: organisation **Active**, one pending Org Admin invitation per named administrator, no member; approving again returns the same organisation. A request naming the approving Platform Admin's own address is refused for that admin and approved by another one, with every named administrator invited | A6 (C2), 3-4, 3-6, review finding 2 |
 | 3 | With Resend configured: the invitation email arrives at a test inbox; the link accepts with Google; the person becomes Org Admin; delivery status reaches `delivered`; `private.email_held_events` has no row left `held` | A3, A4, D33, review finding 1 |
 | 3b | Org Admin invites a learner from "Invitations": the page says the email is on its way; the "Email" column moves Sending → Sent → Delivered; the outbox row has kind `invitation` and no token | review finding 5 |
-| 4 | "Request more information" and "Decline" on a second request queue the right emails; the decline email omits the reason | A5 |
-| 5 | Org Admin uploads a PNG template, places the fields, activates it; a learner completes a course; within 5 minutes a certificate exists, downloads, verifies at `/verify-certificate`, and is emailed | A11 |
-| 6 | Instructor uploads three files to a lesson in one go; one cancelled file leaves no record; preview opens a PDF inline | A10 |
+| 4 | "Request more information" and "Decline" on a second request queue the right emails; the decline email contains the **reason written for the applicant** and never the internal note; the request page shows both | A5, A4 |
+| 5 | Org Admin uploads a PNG template, places the fields, activates it; a learner completes a course; within 5 minutes a certificate exists, downloads, verifies at `/verify-certificate`, and is emailed **with the PDF attached** (open the attachment: one page, the learner's name). This is also the first run of pdf-lib in the real Edge runtime (it was run in Deno 2.5.6 locally, not in Supabase's runtime) | A11 |
+| 5b | Upload a PNG template larger than 6,000 px on one side: the certificate fails with "the template image is too large" and other organisations' certificates are still issued | Review M2 |
+| 5c | The applicant's "request received" email shows only the reference in its subject and body | Review M1 |
+| 6 | Instructor uploads three files to a lesson in one go, and two to the course's own documents; one cancelled file leaves no record; preview opens a PDF inline; an enrolled learner sees the course documents, an outsider (Account 3) is refused by URL and by `media-url` | A10 |
 | 7 | Dashboards show Recharts charts with real figures and the table alternative | A2, 7-3–7-6 |
 | 8 | Forged `X-Forwarded-For` on one request: only one `ip_hash` stored | P10 M1 |
-| 9 | The P2 checks still open (PRES-4, CFI-6) and P9's 4-8 | Plan |
+| 9 | The P2 checks still open (PRES-4, CFI-6) and P9's 4-8 (procedure: `docs/runbooks/staging-domain-admission-checks.md`) | Plan |
 
 Synthetic data created by these checks is logged in the handoff (OD15).
 
