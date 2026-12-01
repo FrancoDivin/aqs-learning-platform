@@ -1,7 +1,7 @@
 -- =============================================================================
 -- pgTAP tests for migration 0029 (D33 redesign R1, identity linking). Synthetic data only.
 -- Proves the rules in a throwaway database; Apple and email identity_data must still be checked
--- on staging (P7).
+-- on staging (P7). Replaces 037 (which recorded the pre-R1 rule) and keeps its still-valid checks.
 -- =============================================================================
 
 begin;
@@ -20,13 +20,13 @@ begin
   end loop;
 end $$;
 
-select plan(20);
+select plan(25);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-0000000008a0', 'pa8@example.test', '{}'),
-  ('00000000-0000-4000-8000-0000000008a1', 'li.person@northgate.test', '{}'),   -- LinkedIn only
+  ('00000000-0000-4000-8000-0000000008a1', 'li.person@northgate.test', '{"name":"LinkedIn Person","full_name":"LinkedIn Person"}'),   -- LinkedIn only
   ('00000000-0000-4000-8000-0000000008a2', 'apple.person@example.test', '{}'),  -- Apple only
-  ('00000000-0000-4000-8000-0000000008a3', 'pw.person@example.test', '{}'),     -- email only, confirmed
+  ('00000000-0000-4000-8000-0000000008a3', 'pw.person@example.test', '{"full_name":"Email Person"}'),     -- email only, confirmed
   ('00000000-0000-4000-8000-0000000008a4', 'pw.unconfirmed@example.test', '{}'),-- email only, NOT confirmed
   ('00000000-0000-4000-8000-0000000008a5', 'staff@northgate.test', '{}'),       -- Workspace + LinkedIn
   ('00000000-0000-4000-8000-0000000008a6', 'planted@gmail.com', '{}'),          -- Google + planted unverified email identity
@@ -118,6 +118,18 @@ select is((select count(*)::int from public.membership_roles r join public.organ
 select ok(not exists (select 1 from public.platform_admins where user_id in
             ('00000000-0000-4000-8000-0000000008a1', '00000000-0000-4000-8000-0000000008a2', '00000000-0000-4000-8000-0000000008a3', '00000000-0000-4000-8000-0000000008a5')),
   'no sign-in method grants platform admin');
+
+-- 21-25. Carried over from 037 (P7, LinkedIn replaces Facebook): profiles and accounts without an email
+select is((select full_name from public.profiles where id = '00000000-0000-4000-8000-0000000008a1'), 'LinkedIn Person',
+  'a LinkedIn (OIDC) account gets a profile with its name');
+select is((select full_name from public.profiles where id = '00000000-0000-4000-8000-0000000008a3'), 'Email Person',
+  'an email/password account gets a profile with its name');
+select is((select full_name from public.profiles where id = '00000000-0000-4000-8000-0000000008a2'), '',
+  'an Apple account without a name gets a profile with an empty name');
+select throws_ok($$ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000008a9', null) $$, '23502', null,
+  'an account without an email address is still refused (0002, unchanged)');
+select is((select count(*)::int from public.profiles where id = '00000000-0000-4000-8000-0000000008a9'), 0,
+  'and no profile is created for it');
 
 select * from finish();
 rollback;
