@@ -130,7 +130,9 @@ export default function LivePlatformOrganizationDetail() {
       />
       {created && !message ? (
         <Banner tone="success">
-          Draft workspace created from the request. Next: invite its Organization Admin below. Nothing has been sent yet.
+          {org.status === 'active'
+            ? 'Workspace activated from the request. Its Organization Admin invitations are listed below; each person becomes an Organization Admin by accepting with Google.'
+            : 'Draft workspace created from the request. Next: invite its Organization Admin below. Nothing has been sent yet.'}
         </Banner>
       ) : null}
       <ActionFeedback error={act.error} success={message} />
@@ -264,7 +266,7 @@ export default function LivePlatformOrganizationDetail() {
         <Card as="section" padding="lg" aria-label="Proposed administrators" className={styles.panel}>
           <CardHeader
             title="Proposed administrators"
-            subtitle={`Named in request ${origin.reference}. Choosing one fills the invitation form; nothing is sent until you press Send invitation.`}
+            subtitle={`Named in request ${origin.reference}. Approving the request invited them; for anyone without an invitation, choosing them fills the invitation form and nothing is sent until you press Send invitation.`}
             headingLevel="h2"
             size="md"
           />

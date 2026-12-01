@@ -17,6 +17,7 @@
     "test:db": "bash scripts/db-sandbox/run.sh",
     "test:db:real-storage": "bash scripts/db-sandbox/run-real-storage.sh",
     "test:db:concurrency": "bash scripts/db-sandbox/concurrency-check.sh",
+    "test:db:onboarding-concurrency": "bash scripts/db-sandbox/onboarding-concurrency-check.sh",
     "test:db:email-race": "bash scripts/db-sandbox/email-webhook-race-check.sh",
     "test:db:rollback": "bash scripts/db-sandbox/rollback-check.sh",
     "test:staging": "node tests/api/staging-checks.mjs",

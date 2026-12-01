@@ -272,6 +272,10 @@ select set_eq(
             ('public.approve_organization_request(uuid, text, text, text)'),  -- 0021 (WP3), Platform Admin only
             ('public.organization_profile(uuid)'),  -- 0021 (WP3), own Org Admins and Platform Admins
             ('public.set_organization_profile(uuid, text, text, text, text, text)'),  -- 0021 (WP3), Platform Admin only
+            ('public.organization_request_history(uuid)'),  -- 0025 (A5), Platform Admin only
+            ('public.organization_request_documents(uuid)'),  -- 0025 (A5), Platform Admin only
+            ('public.organization_request_document_access(uuid)'),  -- 0025 (A5), Platform Admin only (read by organisation-request as the caller)
+            ('public.request_more_information(uuid, text)'),  -- 0025 (A5), Platform Admin only
             ('public.queue_invitation_email(uuid)'),  -- 0024 (review finding 5), the invitation's creator only
             ('public.invitation_email_status(uuid[])'),  -- 0024 (review finding 5), Org Admins and Platform Admins
             ('public.add_organization_domain(uuid, text)'),  -- 0022 (D40), Platform Admin only
@@ -382,6 +386,13 @@ select set_eq(
             ('public.approve_organization_request(uuid, text, text, text)'),  -- 0021 (WP3)
             ('public.organization_profile(uuid)'),  -- 0021 (WP3)
             ('public.set_organization_profile(uuid, text, text, text, text, text)'),  -- 0021 (WP3)
+            ('public.submit_organization_request_with_documents(jsonb, text, jsonb)'),  -- 0025 (A5), service_role only (organisation-request)
+            ('public.confirm_organization_request_documents(uuid, uuid[])'),  -- 0025 (A5), service_role only (organisation-request)
+            ('public.record_organization_request_attempt(text)'),  -- 0025 (P10 L1), service_role only (organisation-request)
+            ('public.organization_request_history(uuid)'),  -- 0025 (A5)
+            ('public.organization_request_documents(uuid)'),  -- 0025 (A5)
+            ('public.organization_request_document_access(uuid)'),  -- 0025 (A5)
+            ('public.request_more_information(uuid, text)'),  -- 0025 (A5)
             ('public.add_organization_domain(uuid, text)'),  -- 0022 (D40)
             ('public.remove_organization_domain(uuid)'),  -- 0022 (D40)
             ('public.disable_domain_admission(uuid)'),  -- 0022 (D40)
