@@ -13,7 +13,7 @@
 -- lists in the same pull request, so any unplanned exposure fails here.
 -- Per-migration test files check their own objects; this file checks the whole.
 --
--- Last updated for: migration 0004 (lists kept current through 0022).
+-- Last updated for: migration 0004 (lists kept current through 0027).
 -- =============================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -287,6 +287,8 @@ select set_eq(
             ('public.claim_domain_membership()'),  -- 0022 (D40), any signed-in person; eligibility checked inside
             ('public.org_learning_summary(uuid)'),  -- 0023 (P5, 7-1), own Org Admins only
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1), course staff and own Org Admins
+            ('public.begin_lesson_resource_upload(uuid, text, text, bigint)'),  -- 0027 (A10), course staff of an editable draft
+            ('public.finish_lesson_resource_upload(uuid, text, boolean)'),  -- 0027 (A10), course staff of an editable draft
             ('public.certificate_templates(uuid)'),  -- 0026 (A11)
             ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
             ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
@@ -412,6 +414,8 @@ select set_eq(
             ('public.claim_domain_membership()'),  -- 0022 (D40)
             ('public.org_learning_summary(uuid)'),  -- 0023 (P5, 7-1)
             ('public.course_learning_summary(uuid[])'),  -- 0023 (P5, 7-1)
+            ('public.begin_lesson_resource_upload(uuid, text, text, bigint)'),  -- 0027 (A10)
+            ('public.finish_lesson_resource_upload(uuid, text, boolean)'),  -- 0027 (A10)
             ('public.certificate_templates(uuid)'),  -- 0026 (A11)
             ('public.create_certificate_template(uuid, text, text, text, numeric, numeric)'),  -- 0026 (A11)
             ('public.update_certificate_template(uuid, text, jsonb, text, numeric, numeric)'),  -- 0026 (A11)
