@@ -1,7 +1,7 @@
 # Contract p11-a10: course-level documents
 
 Plan tasks: A10 (P11 gap: documents for the whole course, not one lesson)
-Status: draft (updated 2 December 2026). Backend side written by Claude under Owen's authorisation of 2 December 2026. Waiting for Franco's agreement.
+Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0030 (`supabase/migrations/20261201130000_0030_course_documents.sql`), after 0029.
 
 A course document is a `lesson_resources` row with `lesson_id` null. The rules for who may see and open a
@@ -26,7 +26,14 @@ Errors (`invalid`, 22023):
 
 `forbidden` (42501): the generic refusal above.
 
-pgTAP contract check: `089_course_documents` tests 1–17.
+How the frontend tells the errors apart: every validation error shares the code 22023, so match the
+exact message text, after the "AQS: " prefix. The upload-limit message above is fixed text and is the
+only one that starts with "too many files are uploading". The same message, with the same code, also
+comes from `begin_resource_upload` (lesson files), because both kinds share one limit. Treat it as "try
+again later", not as a problem with the file.
+
+pgTAP contract check: `089_course_documents` tests 1–17; the shared limit in `088_multi_document_upload`
+("the 51st is refused") and `091_course_documents_isolation`.
 
 ## Function: public.finish_course_resource_upload(p_course uuid, p_path text, p_downloadable boolean)
 
@@ -76,7 +83,7 @@ Caller check: the signed-in caller's session; the database decides through `medi
 - Course page `/courses/:courseId`: "Course documents" list for enrolled learners (downloadable files
   only).
 
-Frontend reference: `fe/a10-course-documents-ui` `f8bc80d` (no database files).
+Frontend reference: `handover/fe-a10-course-documents-ui` (no database files), built on the stack now in `integration`.
 
 ## Evidence
 

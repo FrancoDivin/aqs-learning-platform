@@ -1,8 +1,7 @@
 # Contract p11-q9: reason for the applicant when a request is declined
 
 Plan tasks: Q-9 (P11), A4 gap
-Status: draft (2 December 2026). Backend side written by Claude under Owen's authorisation of
-2 December 2026. Waiting for Franco's agreement.
+Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0031 (`supabase/migrations/20261201140000_0031_review_fixes_q9.sql`)
 
 ## Function: public.decline_organization_request(p_id uuid, p_note text, p_applicant_reason text default null)
@@ -27,7 +26,7 @@ pgTAP contract check: `098_onboarding_activation`.
 ## Screens that use it
 
 `/platform/requests/:id` (decline dialog and the request detail). Frontend reference for Franco:
-`be/q9-recovered` `72ed0d2` (`src/live/data/onboarding.ts`, `LiveOrganizationRequestDetail.tsx`, and two
+`handover/fe-q9-decline-reason` (`src/live/data/onboarding.ts`, `LiveOrganizationRequestDetail.tsx`, and two
 e2e-live specs).
 
 ## Evidence

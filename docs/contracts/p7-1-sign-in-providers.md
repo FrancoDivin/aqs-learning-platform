@@ -1,7 +1,7 @@
 # Contract p7-1: sign-in providers and invitation identity
 
 Plan tasks: CFI-8 (P7)
-Status: draft (updated 2 December 2026). Backend side written by Claude under Owen's authorisation of 2 December 2026. Waiting for Franco's agreement.
+Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). 0029 is not yet applied on staging, so staging still runs the Google-only rule until pack 5 step 1. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0029 (`supabase/migrations/20261201120000_0029_identity_linking_r1.sql`, D33 redesign R1 with both approved amendments)
 
 Approved sign-in methods (Owen, 1 December 2026; decisions D42): **email, Google, Apple, LinkedIn**.
@@ -31,14 +31,14 @@ Who may call: signed-in people (`authenticated`). Anonymous callers are refused.
 Returns: `organization_name text, role org_role, expires_at timestamptz, email_matches boolean`
 (always true on a returned row). One row only when the invitation is pending, not expired, the
 organisation is not suspended, and the caller's proven email equals the invited email.
-Proven email today (D33): a verified Google identity only; any identity from another provider blocks.
+Proven email before 0029 is applied (D33, still the rule on staging): a verified Google identity only; any identity from another provider blocks.
 Proven email after 0029 (R1 and its two amendments, approved by Owen 1 Dec 2026; not yet applied): a
 verified Google, Apple, LinkedIn or email identity with exactly the same address as the account. Other
 identities do not block, including an unverified one (amendment a). An identity with a different address
 proves nothing for that address (amendment b).
 Errors: none; a refused or unknown token returns no row (it reveals nothing).
-pgTAP contract check: `035_verified_google_identity`, `037_non_google_identities` (today's rule);
-`038_identity_redesign` (rule after 0029).
+pgTAP contract check: `035_verified_google_identity` and `038_identity_redesign` (test 037 was superseded by
+038 and is not in the repository).
 
 ## Function: public.accept_invitation(p_token text)
 
@@ -46,13 +46,22 @@ Who may call: signed-in people.
 Returns: `uuid` (the membership id).
 Errors:
 - `forbidden` (42501): "AQS: this invitation needs a verified Google account with the invited email"
-  (today); "AQS: this invitation needs a verified account with the invited email" (after 0029). Checked
+  (before 0029); "AQS: this invitation needs a verified account with the invited email" (after 0029). Checked
   before any status or expiry message, so a refusal reveals nothing about the invitation.
 - `forbidden` (42501): you created this invitation; the inviter is no longer authorised.
 - `rule` (P0001): the invitation is accepted, revoked or expired; the organisation is suspended; the
   membership is suspended.
 - "AQS: invalid invitation link" for a malformed or unknown token.
 pgTAP contract check: as above.
+
+How the frontend explains a 42501 refusal: the database gives the same answer for "wrong address" and
+"address not confirmed yet", on purpose, so that a refusal reveals nothing about the invitation. The
+screen therefore shows one message that covers both, for example: "This invitation needs you to be
+signed in with the invited email address, confirmed. If you signed up with email and password, open the
+confirmation email first, then try again." Do not try to tell the two cases apart from this error.
+With "Confirm email" on (pack 5, section 3), an unconfirmed email-and-password account cannot sign in
+at all: Supabase Auth refuses `signInWithPassword` with its own "Email not confirmed" error, and the
+sign-in screen shows the "confirm your email first" message from that error.
 
 ## Function: public.claim_domain_membership()
 
@@ -62,7 +71,7 @@ Only a verified Google Workspace identity whose `hd` matches a verified, enabled
 admitted (D40). Apple, LinkedIn and email accounts always get `not_eligible`. After 0029, other linked
 identities no longer block an eligible Workspace account.
 Errors: "AQS: too many attempts; please try again later" (54000).
-pgTAP contract check: `096_organization_domains`, `037`, `038`.
+pgTAP contract check: `096_organization_domains`, `038`.
 
 ## Supabase Auth calls the sign-in screens make (no AQS database function)
 
@@ -91,7 +100,7 @@ deployment until 0029 is there.
 
 ## Evidence
 
-Sandbox: with 0029 and Owen's two R1 amendments, 038 28/28, full suite 1,829 tests in 35 files pass and
-rollback 0029 passes (on `be/p7-d33-r1` `91dd1ad`). 037 (`be/p7-identity-tests`) records the pre-R1 rule
-and is superseded.
+Sandbox (PostgreSQL 16, 5 December 2026, the merged `integration` candidate): 038 passes inside the full
+suite (see the pull request for counts); rollback 0029 passes. Test 037 recorded the pre-R1 rule and is
+superseded (never merged).
 Staging: not yet. Each provider is checked on staging after Owen configures it (P7 acceptance).
