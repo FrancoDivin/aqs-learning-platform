@@ -1,4 +1,4 @@
-# Staging update pack 5 (P7 and P11 backend: migrations 0029–0032)
+# Staging update pack 5 (P7 and P11 backend: migrations 0029–0031)
 
 **Status:** prepared 2 December 2026 by Claude under Owen's authorisation of the same day. Not run. Every
 step on staging is an owner operation and needs Owen's explicit go (agreement v1.2, A-1, A-26).
@@ -15,8 +15,7 @@ email `docs/runbooks/email-delivery.md`; certificates `docs/runbooks/certificate
 | 0029 (P7, CFI-8; D33 redesign R1 with both amendments) | `20261201120000_0029_identity_linking_r1.sql` | Any approved sign-in method whose **verified** email matches can accept an invitation; an unverified extra identity no longer blocks; a different-email identity proves nothing |
 | 0030 (P11, A10) | `20261201130000_0030_course_documents.sql` | Course-level documents; one limit of 50 pending uploads per course |
 | 0031 (P11, Q-9) | `20261201140000_0031_review_fixes_q9.sql` | Decline reason for applicants (A4); certificate retry cap and back-off (M2); PDF attachment (A11); `queue_invitation_email` re-checks the inviter (L3) |
-| 0032 (P10 and A-20 reviews, 2 Dec) | `20261202120000_0032_review_fixes_2026_12_02.sql` | Requests beyond the hourly cap are stored with emails held; lost claims cannot record results; unregistered template files are cleaned up |
-| Edge Functions (redeploy) | `email-send`, `certificate-generate`, `organisation-request` | Pass the claimed attempt (needs 0032); applicant emails repeat no typed text; IPv6 counted by /48 |
+| Edge Functions (redeploy) | `email-send`, `certificate-generate`, `organisation-request` | Applicant emails repeat no typed text (P10 M1); certificate PDF attachment and retry cap (A11, M2; need 0031) |
 
 ## 2. Order (each step separately approved)
 
@@ -25,14 +24,12 @@ email `docs/runbooks/email-delivery.md`; certificates `docs/runbooks/certificate
    invitation acceptance still work.
 2. 0030. Check: `begin_course_resource_upload` executable by `authenticated` only.
 3. 0031. Check: `decline_organization_request(uuid, text, text)` exists; the two-argument call still works.
-4. 0032. Check: `email_mark_failed(uuid, text, boolean, integer)` exists, the 3-argument one does not;
-   `organization_requests.emails_held_at` exists.
-5. Redeploy `email-send`, `certificate-generate`, `organisation-request` **only after step 4**: the new
-   versions send `p_attempt`, which the database accepts only from 0032.
-6. Only now schedule `certificate-generate` if pack 4 left it unscheduled (pack 4, L5 note).
+4. Redeploy `email-send`, `certificate-generate`, `organisation-request` **only after step 3**: the new
+   versions use the 0031 certificate and email changes.
+5. Only now schedule `certificate-generate` if pack 4 left it unscheduled (pack 4, L5 note).
 
 **Undo:** in reverse order. Functions: redeploy the previous versions first. Migrations: the rollback files
-`0032_…`, `0031_…`, `0030_…`, `0029_…` in `supabase/rollbacks/`, one at a time (each runs as one
+`0031_…`, `0030_…`, `0029_…` in `supabase/rollbacks/`, one at a time (each runs as one
 transaction). 0031 drops stored applicant reasons; 0030 deletes course-level document rows (export first).
 
 ## 3. Settings needed before email or other providers are switched on (Owen)
@@ -56,4 +53,3 @@ transaction). 0031 drops stored applicant reasons; 0030 deletes course-level doc
 | 3 | Instructor adds two course documents; an enrolled learner opens a downloadable one; an outsider is refused | 0030, A10 |
 | 4 | Decline with a reason for the applicant: the email carries the reason and the reference only | 0031, A4, P10 M1 |
 | 5 | A certificate is generated and emailed with its PDF attached | 0031, A11 |
-| 6 | `select status, attempts from private.email_outbox order by created_at desc limit 5` after a send: no row stuck in `sending` | 0032 |
