@@ -1,7 +1,7 @@
 # Contract p11-q9: reason for the applicant when a request is declined
 
 Plan tasks: Q-9 (P11), A4 gap
-Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
+Status: backend ready to merge into `integration` in pull request #61 (5 December 2026, Owen's instruction to integrate the approved backend); Owen merges it. Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0031 (`supabase/migrations/20261201140000_0031_review_fixes_q9.sql`)
 
 ## Function: public.decline_organization_request(p_id uuid, p_note text, p_applicant_reason text default null)
@@ -31,6 +31,6 @@ e2e-live specs).
 
 ## Evidence
 
-Sandbox (PostgreSQL 16, 2 December 2026, branch `be/backend-final`): database 1,882 tests in 36 files
-pass; rollback check 0031 passes. Generated types include `p_applicant_reason` and `applicant_reason`.
+Sandbox (PostgreSQL 16, 5 December 2026, branch `be/integrate-p1-p11-backend`, pull request #61): database
+1,894 tests in 37 files pass; rollback check 17/17 (0014–0031) passes; types up to date. Generated types include `p_applicant_reason` and `applicant_reason`.
 Staging: not done (P11 staging step).

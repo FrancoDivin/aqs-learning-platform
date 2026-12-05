@@ -1,7 +1,7 @@
 # Contract p7-1: sign-in providers and invitation identity
 
 Plan tasks: CFI-8 (P7)
-Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). 0029 is not yet applied on staging, so staging still runs the Google-only rule until pack 5 step 1. Franco records his agreement, or any change he needs, in his pull request (A-13).
+Status: backend ready to merge into `integration` in pull request #61 (5 December 2026, Owen's instruction to integrate the approved backend); Owen merges it. 0029 is not yet applied on staging, so staging still runs the Google-only rule until pack 5 step 1. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0029 (`supabase/migrations/20261201120000_0029_identity_linking_r1.sql`, D33 redesign R1 with both approved amendments)
 
 Approved sign-in methods (Owen, 1 December 2026; decisions D42): **email, Google, Apple, LinkedIn**.
@@ -100,7 +100,7 @@ deployment until 0029 is there.
 
 ## Evidence
 
-Sandbox (PostgreSQL 16, 5 December 2026, the merged `integration` candidate): 038 passes inside the full
+Sandbox (PostgreSQL 16, 5 December 2026, branch `be/integrate-p1-p11-backend`, pull request #61): 038 passes inside the full
 suite (see the pull request for counts); rollback 0029 passes. Test 037 recorded the pre-R1 rule and is
 superseded (never merged).
 Staging: not yet. Each provider is checked on staging after Owen configures it (P7 acceptance).

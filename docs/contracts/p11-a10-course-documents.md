@@ -1,7 +1,7 @@
 # Contract p11-a10: course-level documents
 
 Plan tasks: A10 (P11 gap: documents for the whole course, not one lesson)
-Status: backend merged into `integration` on 5 December 2026 (Owen's instruction of 5 December 2026: integrate the approved backend). Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
+Status: backend ready to merge into `integration` in pull request #61 (5 December 2026, Owen's instruction to integrate the approved backend); Owen merges it. Not yet applied on staging. Franco records his agreement, or any change he needs, in his pull request (A-13).
 Migration number reserved: 0030 (`supabase/migrations/20261201130000_0030_course_documents.sql`), after 0029.
 
 A course document is a `lesson_resources` row with `lesson_id` null. The rules for who may see and open a
@@ -87,6 +87,6 @@ Frontend reference: `handover/fe-a10-course-documents-ui` (no database files), b
 
 ## Evidence
 
-- Sandbox (reference 0030, PostgreSQL 16): 089 32/32; database 1,833 tests in 35 files; rollback check
-  passes. Direct Storage access by a learner is refused (probe on the Storage shim).
+- Sandbox (PostgreSQL 16, 5 December 2026, pull request #61): 089, 088 and 091 pass inside the full
+  database suite of 1,894 tests in 37 files; rollback check 17/17 (0014–0031) passes. Direct Storage access by a learner is refused (probe on the Storage shim).
 - Staging: not yet. Real Storage, the `media-url` link and the browser flows are P9/P11 checks.
