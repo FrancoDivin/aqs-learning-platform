@@ -69,10 +69,6 @@ test('every database function the live app calls is in the generated types', () 
     for (const m of text.matchAll(/rpcIfPresent(?:<[^>]*>)?\(\s*'([a-z_0-9]+)'/g)) called.add(m[1])
   }
   assert.ok(called.size > 40, `expected to find the live app's calls, found ${called.size}`)
-  // Known stale call, reported 1 Dec 2026 for Franco (frontend): authoring.setYoutube still calls
-  // set_lesson_youtube, which 0019 (D39) revoked from signed-in users. No screen uses setYoutube, so it is
-  // dead code that the database would refuse. Remove this entry when the method is removed.
-  const KNOWN_STALE = new Set(['set_lesson_youtube'])
-  const missing = [...called].filter((name) => !declared.has(name) && !KNOWN_STALE.has(name)).sort()
+  const missing = [...called].filter((name) => !declared.has(name)).sort()
   assert.deepEqual(missing, [], `called but not in database.types.ts: ${missing.join(', ')}`)
 })
