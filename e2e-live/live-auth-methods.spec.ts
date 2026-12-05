@@ -257,7 +257,10 @@ test('A8: every entry point reaches sign-in, and every option shown on sign-in a
       await expect(button).toBeEnabled()
       await button.click()
       await expect.poll(() => seen.length, `${path}: ${label}`).toBeGreaterThan(0)
-      expect(new URL(seen[0]).searchParams.get('provider')).toBe(label.replace('Continue with ', '').toLowerCase())
+      // P7: the provider id is not always the label in lower case (LinkedIn is linkedin_oidc), so name each one.
+      const PROVIDER_IDS: Record<string, string> = { 'Continue with Google': 'google', 'Continue with Apple': 'apple', 'Continue with LinkedIn': 'linkedin_oidc' }
+      expect(PROVIDER_IDS[label], `${path}: unexpected option ${label}`).toBeDefined()
+      expect(new URL(seen[0]).searchParams.get('provider')).toBe(PROVIDER_IDS[label])
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       await mockSupabase(page)
     }
