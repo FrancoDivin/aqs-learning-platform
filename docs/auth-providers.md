@@ -13,7 +13,7 @@ the owner's authorisation (CLAUDE.md). Never paste secrets into the repository, 
 | Google | Built and in use | Done earlier (staging) | Working on staging (earlier evidence) |
 | Email and password | Built; tested with a mocked Supabase API | Not done | Not verified |
 | Apple | Built; tested with a mocked Supabase API | Not done | Not verified |
-| LinkedIn | Built on Franco's P7 branch `fe/p7-sign-in-options` (not merged; reported tested with a mocked Supabase API) | Not done | Not verified |
+| LinkedIn | Built on `fe/d42-linkedin-provider` (`linkedin_oidc`), in the pull request into PR #61's branch `be/integrate-p1-p11-backend`; pending Owen's review and merge; tested with a mocked Supabase API only | Not done | Not verified |
 
 ## Shared settings (Supabase dashboard → Authentication → URL configuration)
 
